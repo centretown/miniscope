@@ -1,0 +1,53 @@
+#include "flags.h"
+
+#define FLAG_IMPLEMENTATION
+#include "../vendor/flag.h"
+void usage(FILE *stream, const char *app_name) {
+  fprintf(stream, "Usage: %s [OPTIONS] [--] [ARGS]\n", app_name);
+  fprintf(stream, "OPTIONS:\n");
+  flag_print_options(stream);
+}
+
+static const char *helpMessage = "Print this help to stdout and exit with 0";
+bool *flag_help = NULL;
+bool *flag_help_short = NULL;
+char **flag_input = NULL;
+char **flag_loop = NULL;
+char **flag_host = NULL;
+char **flag_port = NULL;
+char **flag_alias = NULL;
+
+void process_flags(int argc, char **argv) {
+  const char *app_name = argv[0];
+  flag_help_short = flag_bool("h", false, helpMessage);
+  flag_help = flag_bool("-help", false, helpMessage);
+  flag_input = flag_str("-in", "/dev/video0", "Input camera device path");
+  flag_loop = flag_str("-loop", "/dev/video2", "Loopback camera device path");
+  flag_host = flag_str("-host", "10.0.0.7", "RTSP host address");
+  flag_port = flag_str("-port", "8554", "RTSP host port");
+  flag_alias = flag_str("-alias", "crow01", "RTSP alias");
+
+  if (!flag_parse(argc, argv)) {
+    usage(stderr, app_name);
+    flag_print_error(stderr);
+    exit(1);
+  }
+
+  argc = flag_rest_argc();
+  argv = flag_rest_argv();
+
+  *flag_help = *flag_help || *flag_help_short;
+  if (*flag_help) {
+    usage(stdout, app_name);
+    exit(0);
+  }
+}
+
+void print_flags() {
+  int width = 10;
+  printf("-%-*s => %s\n", width, flag_name(flag_input), *flag_input);
+  printf("-%-*s => %s\n", width, flag_name(flag_loop), *flag_loop);
+  printf("-%-*s => %s\n", width, flag_name(flag_host), *flag_host);
+  printf("-%-*s => %s\n", width, flag_name(flag_port), *flag_port);
+  printf("-%-*s => %s\n", width, flag_name(flag_alias), *flag_alias);
+}
