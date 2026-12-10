@@ -537,7 +537,7 @@ CURRENT_MAKEFILE = $(lastword $(MAKEFILE_LIST))
 # Define source code object files required
 #------------------------------------------------------------------------------------------------
 #EXAMPLES_LIST_START
-OBJS = scope.o gui.o ../device/process.o ../device/device.o ../device/log.o ../flags/flags.o
+OBJS = scope.o gui.o update.o ../device/process.o ../device/device.o ../device/log.o ../flags/flags.o
 # DEVFLAG = -DDEV_DEBUG=1 -g -Og
 
 # Define processes to execute
@@ -551,8 +551,11 @@ scope: $(OBJS)
 scope.o: scope.c
 	$(CC) -c $(CFLAGS)  $(INCLUDE_PATHS) scope.c
 
-gui.o: gui.c
+gui.o: gui.c gui.h
 	$(CC) -c $(CFLAGS)  $(INCLUDE_PATHS) gui.c
+
+update.o: update.c update.h
+	$(CC) -c $(CFLAGS)  $(INCLUDE_PATHS) update.c
 
 ../device/device.o: ../device/device.c ../device/device.h
 	cc -c $(CFLAGS)  $(DEVFLAG) ../device/device.c -o ../device/device.o

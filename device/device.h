@@ -30,6 +30,7 @@ typedef struct {
 typedef struct {
   unsigned char *bytes;
   int width, height, channels;
+  unsigned char *old_bytes;
 } DeviceImage;
 
 #define PIPE_LINE_READ 0

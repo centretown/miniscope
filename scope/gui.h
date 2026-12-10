@@ -1,10 +1,9 @@
 #pragma once
 #include "../device/device.h"
 #include <raylib.h>
+#include "update.h"
 
-typedef struct {
-  Image image;
-  Texture texture;
-} Captured;
-void GuiLoadStyleDark(void);
-int capture_image(Device *device, Captured *captured);
+void set_style_dark(const int fontsize);
+int capture_image(Device *device, gui_captured *captured);
+int run_gui(Device *device);
+void free_device_image(void);
