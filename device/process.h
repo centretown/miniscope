@@ -13,3 +13,4 @@ size_t ffmpeg_write(Pipeline *pipeline, DeviceBuffer *buffer);
 int ffmpeg_end_rendering(Pipeline *pipeline, int cancel);
 
 void device_handle_interrupt(void);
+int device_check_loop_back(const char *path);

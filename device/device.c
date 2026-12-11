@@ -18,15 +18,18 @@
 #include "../vendor/stb_image_write.h"
 
 #include "device.h"
-#include "log.h"
+#include "../log/log.h"
 
 const char *wrong_device = "not a V4L capture device";
 static const uint32_t noBuffer = ~0;
 
 int device_open(Device *device) {
   int fd = open(device->path, O_RDWR);
-  if (fd == -1)
+  if (fd == -1) {
+    print_log(DEV_LOG_ERROR, "device_open: open %s", device->path);
+    report_error();
     return -1;
+  }
 
 #ifdef DEV_DEBUG
   print_log(DEV_DEBUG, "device_open: fstat");
@@ -94,16 +97,20 @@ int device_turn_on(Device *device) {
 #endif
   device->fmt.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
   int ret = ioctl(device->fd, VIDIOC_G_FMT, &device->fmt);
-  if (ret == -1)
-    return ret;
+  if (ret == -1) {
+    report_error();
+    return -1;
+  }
 // skip VIDIOC_S_FMT
 // skip cropping
 #ifdef DEV_DEBUG
   print_log(DEV_DEBUG, "allocate_buffers");
 #endif
   ret = allocate_buffers(device);
-  if (ret == -1)
+  if (ret == -1) {
+    report_error();
     return ret;
+  }
 
 #ifdef DEV_DEBUG
   print_log(DEV_DEBUG, "device_turn_on: VIDIOC_STREAMON");
@@ -121,8 +128,11 @@ void device_turn_off(Device *device) {
   print_log(DEV_DEBUG, "device_turn_off:VIDIOC_STREAMOFF");
 #endif
   int ret = ioctl(device->fd, VIDIOC_STREAMOFF, &device->fmt);
-  if (ret == -1)
+  if (ret == -1) {
+    print_log(DEV_LOG_ERROR, "device_turn_off:VIDIOC_STREAMOFF %s",
+              device->path);
     report_error();
+  }
   free_buffers(device);
 }
 
@@ -136,10 +146,14 @@ int allocate_buffers(Device *device) {
   print_log(DEV_DEBUG, "allocate_buffers:VIDIOC_REQBUFS");
 #endif
   int status = ioctl(device->fd, VIDIOC_REQBUFS, &request);
-  if (status == -1)
-    return status;
+  if (status == -1) {
+    print_log(DEV_LOG_ERROR, "Requesting buffers %s", device->path);
+    report_error();
+    return -1;
+  }
+
   if (request.count == 0) {
-    print_log(DEV_LOG_ERROR, "out of device memory");
+    print_log(DEV_LOG_ERROR, "Out of device memory %s", device->path);
     return -1;
   }
 

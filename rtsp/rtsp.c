@@ -1,4 +1,4 @@
-#include "../device/log.h"
+#include "../log/log.h"
 #include "../device/process.h"
 #include "../flags/flags.h"
 
@@ -18,7 +18,7 @@ int main(int argc, char **argv) {
   };
 
   Device device;
-  int status = setup_device(&device, *flag_input, *flag_loop);
+  int status = setup_device(&device, flag_input, *flag_loop);
   if (status) {
     print_log(DEV_LOG_ERROR, "Failed to initialize device=%s loop=%s",
               device.path, device.loop);

@@ -10,7 +10,7 @@ int main(int argc, char **argv) {
   process_flags(argc, argv);
   print_flags();
   Device device;
-  if (setup_device(&device, *flag_input, *flag_loop)) {
+  if (setup_device(&device, flag_input, *flag_loop)) {
     return 1;
   }
   int status = run_gui(&device);

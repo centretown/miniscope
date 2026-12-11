@@ -1,7 +1,6 @@
-#include "log.h"
+#include "../log/log.h"
 #include <stdarg.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <time.h>
 
 dev_log_level loglevel = DEV_LOG_INFO;
@@ -19,7 +18,7 @@ text_color_codes color_codes[] = {
     {.id = DEV_TEXT_DISTRO, .fore = "\033[39m", .back = "\033[49m"},
 };
 
-int print_log(int level, const char *format, ...) {
+int print_color_log(int level, const char *format, ...) {
 
 #ifndef DEV_DEBUG
   if (level < loglevel)

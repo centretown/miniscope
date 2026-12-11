@@ -16,13 +16,13 @@
 #include "../vendor/stb_image_write.h"
 
 #include "device.h"
-#include "log.h"
+#include "../log/log.h"
 #include "process.h"
 
 volatile sig_atomic_t sig_atomic = 0;
 void signal_handler(int signal) {
-  sig_atomic = signal;
   print_log(DEV_LOG_INFO, "Detected signal: %s", strsignal(signal));
+  sig_atomic = signal;
 }
 
 typedef enum {
@@ -36,14 +36,12 @@ int setup_device(Device *device, char *path, char *loop) {
   print_log(DEV_LOG_INFO, "Opening device %s", device->path);
   int status = device_open(device);
   if (status) {
-    report_error();
     return -1;
   }
 
   print_log(DEV_LOG_INFO, "Turning on device %s", device->path);
   status = device_turn_on(device);
   if (status) {
-    report_error();
     device_close(device);
     return -1;
   }
@@ -357,4 +355,12 @@ int ffmpeg_end_rendering(Pipeline *pipeline, int cancel) {
 
   print_log(DEV_LOG_ERROR, "FFMPEG: ffmpeg retry limit exceeded %d", i);
   return -1;
+}
+
+int device_check_loop_back(const char *path) {
+  int fd = open(path, O_RDWR);
+  if (fd == -1) {
+    return -1;
+  }
+  return 0;
 }

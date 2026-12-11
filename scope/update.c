@@ -1,5 +1,5 @@
 #include "update.h"
-#include "../device/log.h"
+#include "../log/log.h"
 #include <raylib.h>
 #include <raymath.h>
 

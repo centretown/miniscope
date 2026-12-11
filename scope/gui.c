@@ -1,7 +1,7 @@
 #include <raylib.h>
 #define RAYGUI_IMPLEMENTATION
 #include "../device/device.h"
-#include "../device/log.h"
+#include "../log/log.h"
 #include "../vendor/raygui.h"
 #include "gui.h"
 
@@ -95,7 +95,7 @@ int run_gui(Device *device) {
   if (IsImageValid(captured.image)) {
     UnloadImage(captured.image);
   }
-  free_device_image();
+  // free_device_image();
   CloseWindow(); // Close window and OpenGL context
   return 0;
 }
