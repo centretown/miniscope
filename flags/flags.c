@@ -36,6 +36,7 @@ void process_flags(int argc, char **argv) {
 
   argc = flag_rest_argc();
   argv = flag_rest_argv();
+  char *flag_c_name(void *c, void *val);
   if (argc > 0) {
     flag_input = argv[0];
   } else {
@@ -51,7 +52,7 @@ void process_flags(int argc, char **argv) {
 
 void print_flags() {
   int width = 10;
-  printf("-%-*s => %s\n", width, flag_name(flag_input), flag_input);
+  printf("%-*s => %s\n", width+1, "input path", flag_input);
   printf("-%-*s => %s\n", width, flag_name(flag_loop), *flag_loop);
   printf("-%-*s => %s\n", width, flag_name(flag_host), *flag_host);
   printf("-%-*s => %s\n", width, flag_name(flag_port), *flag_port);

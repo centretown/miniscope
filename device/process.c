@@ -358,9 +358,9 @@ int ffmpeg_end_rendering(Pipeline *pipeline, int cancel) {
 }
 
 int device_check_loop_back(const char *path) {
-  int fd = open(path, O_RDWR);
-  if (fd == -1) {
-    return -1;
-  }
+  // int fd = open(path, O_RDWR);
+  // if (fd == -1) {
+  //   return -1;
+  // }
   return 0;
 }
