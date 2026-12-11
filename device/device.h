@@ -61,7 +61,7 @@ void *device_buffer_source(DeviceBuffer *buffer);
 size_t device_buffer_length(DeviceBuffer *buffer);
 int device_buffer_read(DeviceBuffer *buffer, unsigned char *destination,
                        size_t destination_length);
-int device_buffer_write(DeviceBuffer *buffer, int fd);
+size_t device_buffer_write(DeviceBuffer *buffer, int fd);
 
 int device_capture(Device *device, DeviceBuffer *buffer);
 int device_capture_image(Device *device, DeviceImage *device_image);
@@ -69,6 +69,6 @@ int device_image_invalid(DeviceImage *device_image);
 int device_capture_jpeg(Device *device, unsigned char **data, size_t *length);
 
 int device_run(Device *device);
-int loopback_write(int fd, DeviceBuffer *buffer);
+size_t loopback_write(int fd, DeviceBuffer *buffer);
 
 void report_error();

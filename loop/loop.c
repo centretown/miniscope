@@ -11,18 +11,17 @@ int main(int argc, char **argv) {
 
   process_flags(argc, argv);
   print_flags();
+  Device device = {0};
 
-  Device device;
   int status = setup_device(&device, *flag_input, *flag_loop);
   if (status) {
-    print_log(DEV_LOG_ERROR, "Failed to initialize device=%s loop=%s", device.path,
-    device.loop);
+    print_log(DEV_LOG_ERROR, "Failed to initialize device=%s", device.path);
     return 1;
   }
 
   status = device_run_loopback_write(&device, 0);
-  if (status) {
-    print_log(DEV_LOG_ERROR, "Failed to run loopback writer %device=%s loop=%s", device.path,
+  if (status == -1) {
+    print_log(DEV_LOG_ERROR, "Failed to run loopback writer loop=%s",
               device.loop);
     teardown_device(&device);
     return 1;

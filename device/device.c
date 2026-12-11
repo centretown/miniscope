@@ -26,7 +26,7 @@ static const uint32_t noBuffer = ~0;
 int device_open(Device *device) {
   int fd = open(device->path, O_RDWR);
   if (fd == -1)
-    return fd;
+    return -1;
 
 #ifdef DEV_DEBUG
   print_log(DEV_DEBUG, "device_open: fstat");
@@ -36,7 +36,7 @@ int device_open(Device *device) {
   int ret = fstat(fd, &stat);
   if (ret == -1) {
     close(fd);
-    return ret;
+    return -1;
   }
 
 #ifdef DEV_DEBUG
@@ -57,16 +57,18 @@ int device_open(Device *device) {
   if (ret == -1) {
     close(fd);
     print_log(DEV_LOG_ERROR, "VIDIOC_QUERYCAP %s", wrong_device);
-    return ret;
+    return -1;
   }
 
   int32_t caps = device->capability.capabilities;
-  if (caps & V4L2_CAP_DEVICE_CAPS)
+  if (caps & V4L2_CAP_DEVICE_CAPS) {
     caps = device->capability.device_caps;
+  }
+
   if ((caps & V4L2_CAP_VIDEO_CAPTURE) == 0) {
     print_log(DEV_LOG_ERROR, "V4L2_CAP_VIDEO_CAPTURE %s", wrong_device);
     close(fd);
-    return ret;
+    return -1;
   }
 
 #ifdef DEV_DEBUG
@@ -311,21 +313,24 @@ int device_buffer_read(DeviceBuffer *buffer, unsigned char *destination,
   return buflen;
 }
 
-int device_buffer_write(DeviceBuffer *buffer, int fd) {
+size_t device_buffer_write(DeviceBuffer *buffer, int fd) {
   void *source = device_buffer_source(buffer);
   if (source == NULL) {
-    return -1;
+    print_log(DEV_LOG_ERROR, "device_buffer_write: write");
+    return 0;
   }
   Device *device = buffer->device;
-  int count = write(fd, source, device->buffer_length[device->buffer_index]);
+  size_t length = device->buffer_length[device->buffer_index];
+  size_t count = write(fd, source, length);
   if (count == -1) {
     print_log(DEV_LOG_ERROR, "device_buffer_write: write");
-    return -1;
+    report_error();
+    return 0;
   }
   return count;
 }
 
-int loopback_write(int fd, DeviceBuffer *buffer) {
+size_t loopback_write(int fd, DeviceBuffer *buffer) {
   return device_buffer_write(buffer, fd);
 }
 
@@ -387,8 +392,10 @@ int device_capture_image(Device *device, DeviceImage *device_image) {
                             &device_image->height, &device_image->channels, 3);
 
 #ifdef DEV_DEBUG
-  print_log(DEV_DEBUG, "length=%lu width=%d height=%d source=%p img=%p\n", len,
-            width, height, source, img);
+  print_log(DEV_DEBUG,
+            "length=%lu width=%d height=%d channels=%d source=%p bytes=%p", len,
+            device_image->width, device_image->height, device_image->channels,
+            source, device_image->bytes);
 #endif
   //   if (img == NULL) {
   //     print_log(DEV_LOG_ERROR, "failed to get image %p returned", img);

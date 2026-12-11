@@ -22,7 +22,7 @@
 volatile sig_atomic_t sig_atomic = 0;
 void signal_handler(int signal) {
   sig_atomic = signal;
-  print_log(DEV_LOG_INFO, "%s detected", strsignal(signal));
+  print_log(DEV_LOG_INFO, "Detected signal: %s", strsignal(signal));
 }
 
 typedef enum {
@@ -48,16 +48,16 @@ int setup_device(Device *device, char *path, char *loop) {
     return -1;
   }
 
-  signal(SIGINT, signal_handler);
-  print_log(DEV_LOG_INFO, "Waiting for signal: %s",
-            strsignal(SIGINT));
-
+  device_handle_interrupt();
   return 0;
 }
 
-int teardown_device(Device *device) {
-  print_log(DEV_LOG_INFO, "Detected signal: %s", strsignal(SIGINT));
+void device_handle_interrupt() {
+  signal(SIGINT, signal_handler);
+  print_log(DEV_LOG_INFO, "Waiting for signal: %s", strsignal(SIGINT));
+}
 
+int teardown_device(Device *device) {
   print_log(DEV_LOG_INFO, "Turning off device");
   device_turn_off(device);
 
@@ -100,7 +100,7 @@ typedef struct {
   int width, height, channels;
 } write_context;
 
-static int error_count = 0;
+// int error_count = 0;
 
 int rewrite_jpeg(DeviceBuffer *buffer, int fd) {
   void *source = device_buffer_source(buffer);
@@ -132,43 +132,51 @@ int rewrite_jpeg(DeviceBuffer *buffer, int fd) {
 }
 
 int device_run_loopback_write(Device *device, int rewrite) {
-  const char *destination = device->loop;
-  int fd = open(destination, O_RDWR);
+
+  int fd = open(device->loop, O_RDWR);
   if (fd == -1) {
-    print_log(DEV_LOG_ERROR, "Opening device %s", destination);
+    print_log(DEV_LOG_ERROR, "Opening device %s", device->loop);
     report_error();
     return -1;
   }
 
-  int status;
-  DeviceBuffer buffer;
+  int status = 0;
+  DeviceBuffer buffer = {0};
+
+  const int max_consecutive_errors = 3;
+  int consecutive_errors = 0;
+  size_t count = 0;
+
   for (; sig_atomic == 0;) {
     status = device_capture(device, &buffer);
     if (status) {
-      print_log(DEV_LOG_ERROR, "Capturing device %s", device->path);
+      print_log(DEV_LOG_ERROR, "Capturing device %s:%d", device->path, errno);
       report_error();
-      close(fd);
-      return -1;
+      break;
     }
-
-    int count = -1;
-    if (rewrite)
-      count = rewrite_jpeg(&buffer, fd);
-    else
-      count = loopback_write(fd, &buffer);
-    if (count < 0) {
-      print_log(DEV_LOG_ERROR, "Writing to device %s", destination);
+    count = loopback_write(fd, &buffer);
+    if (count > 0) {
+      consecutive_errors = 0;
+    } else {
+      status = 1;
+      consecutive_errors++;
+      print_log(DEV_LOG_ERROR,
+                "Error '%d' writing to device as V4L loopback %s", errno,
+                device->loop);
       report_error();
-      error_count++;
-      if (error_count > 20) {
-        close(fd);
-        return -1;
+      print_log(DEV_LOG_INFO,
+                "Write error: '%d' may indicate that '%s' is not a V4L "
+                "loopback device",
+                errno, device->loop);
+      if (consecutive_errors >= max_consecutive_errors) {
+        print_log(DEV_LOG_INFO, "Maximum errors exceeded for %s:%d. closing...",
+                  device->loop, consecutive_errors);
+        break;
       }
     }
-    error_count = 0;
   }
   close(fd);
-  return 0;
+  return status == 0;
 }
 
 int device_run_ffmpeg(Device *device, RtspHost *host) {
@@ -197,7 +205,7 @@ int device_run_ffmpeg(Device *device, RtspHost *host) {
       break;
     }
     status = ffmpeg_write(pipeline, &buffer);
-    if (status == -1) {
+    if (status == 0) {
       print_log(DEV_LOG_ERROR, "ffmpeg_write%s", device->path);
       report_error();
       break;
@@ -219,13 +227,16 @@ static const int pixel_size = 24;
 int write_jpg_bits(int fd, int count) {
   int remainder = count % (pixel_size * 16);
   for (int i = 0; i < remainder; i++) {
-    write(fd, &fillBits[0], sizeof(fillBits[0]));
+    if (-1 == write(fd, &fillBits[0], sizeof(fillBits[0]))) {
+      remainder = i;
+      break;
+    }
   }
   return remainder;
 }
 
-int ffmpeg_write(Pipeline *pipeline, DeviceBuffer *buffer) {
-  int count = device_buffer_write(buffer, pipeline->pipe);
+size_t ffmpeg_write(Pipeline *pipeline, DeviceBuffer *buffer) {
+  size_t count = device_buffer_write(buffer, pipeline->pipe);
   if (count > 0) {
     count += write_jpg_bits(pipeline->pipe, count - sizeof(EOI));
     int count_eoi = write(pipeline->pipe, &EOI, sizeof(EOI));
