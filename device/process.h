@@ -14,3 +14,4 @@ int ffmpeg_end_rendering(Pipeline *pipeline, int cancel);
 
 void device_handle_interrupt(void);
 int device_check_loop_back(const char *path);
+int run_system_command(char *program, int argc, ...);

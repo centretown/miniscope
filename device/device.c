@@ -1,11 +1,8 @@
-
+#include "device.h"
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <signal.h>
 #include <stddef.h>
-#include <stdint.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
@@ -17,11 +14,10 @@
 #include "../vendor/stb_image.h"
 #include "../vendor/stb_image_write.h"
 
-#include "device.h"
 #include "../log/log.h"
 
 const char *wrong_device = "not a V4L capture device";
-static const uint32_t noBuffer = ~0;
+static const uint32_t buffer_invalid = -1;
 
 int device_open(Device *device) {
   int fd = open(device->path, O_RDWR);
@@ -35,7 +31,7 @@ int device_open(Device *device) {
   print_log(DEV_DEBUG, "device_open: fstat");
 #endif
 
-  struct stat stat;
+  struct stat stat = {0};
   int ret = fstat(fd, &stat);
   if (ret == -1) {
     close(fd);
@@ -78,7 +74,7 @@ int device_open(Device *device) {
   print_log(DEV_DEBUG, "device_open '%s': SUCCESS", device->path);
 #endif
   device->fd = fd;
-  device->buffer_index = noBuffer;
+  device->buffer_index = buffer_invalid;
   return 0;
 }
 
@@ -228,14 +224,10 @@ void free_buffers(Device *device) {
     report_error();
 }
 
-void report_error() {
-  if (errno != 0)
-    print_log(DEV_LOG_ERROR, "%s", strerror(errno));
-}
 
 int device_capture(Device *device, DeviceBuffer *buffer) {
   int status = 0;
-  if (device->buffer_index != noBuffer) {
+  if (device->buffer_index != buffer_invalid) {
     struct v4l2_buffer buf = {
         .index = device->buffer_index,
         .type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
@@ -248,7 +240,7 @@ int device_capture(Device *device, DeviceBuffer *buffer) {
     if (status) {
       return status;
     }
-    device->buffer_index = noBuffer;
+    device->buffer_index = buffer_invalid;
   }
   // Dequeue a new buffer.
   struct v4l2_buffer buf = {
@@ -285,7 +277,7 @@ int device_capture(Device *device, DeviceBuffer *buffer) {
 size_t device_buffer_length(DeviceBuffer *buffer) {
   Device *device = buffer->device;
   if (device->capture_count != buffer->capture_count ||
-      device->buffer_index == noBuffer) {
+      device->buffer_index == buffer_invalid) {
     return 0;
   }
   return device->buffer_length[device->buffer_index];
@@ -294,7 +286,7 @@ size_t device_buffer_length(DeviceBuffer *buffer) {
 void *device_buffer_source(DeviceBuffer *buffer) {
   Device *device = buffer->device;
   if (device->capture_count != buffer->capture_count ||
-      device->buffer_index == noBuffer) {
+      device->buffer_index == buffer_invalid) {
     return NULL;
   }
   return device->buffers[device->buffer_index];

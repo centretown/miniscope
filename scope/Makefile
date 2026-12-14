@@ -537,7 +537,7 @@ CURRENT_MAKEFILE = $(lastword $(MAKEFILE_LIST))
 # Define source code object files required
 #------------------------------------------------------------------------------------------------
 #EXAMPLES_LIST_START
-OBJS = scope.o gui.o update.o ../device/process.o ../device/device.o ../log/log.o ../flags/flags.o
+OBJS = scope.o gui.o update.o ../device/process.o ../device/loopback.o ../device/device.o ../log/log.o ../flags/flags.o
 # DEVFLAG = -DDEV_DEBUG=1 -g -Og
 
 # Define processes to execute
@@ -558,16 +558,20 @@ update.o: update.c update.h
 	$(CC) -c $(CFLAGS)  $(INCLUDE_PATHS) update.c
 
 ../device/device.o: ../device/device.c ../device/device.h
-	cc -c $(CFLAGS)  $(DEVFLAG) ../device/device.c -o ../device/device.o
+	$(CC) -c $(CFLAGS)  $(DEVFLAG) ../device/device.c -o ../device/device.o
 
 ../log/log.o: ../log/log.c ../log/log.h
-	cc -c $(CFLAGS)  $(DEVFLAG) ../log/log.c -o ../log/log.o
+	$(CC) -c $(CFLAGS)  $(DEVFLAG) ../log/log.c -o ../log/log.o
 
 ../device/process.o: ../device/process.c ../device/process.h
-	cc -c $(CFLAGS)  $(DEVFLAG) ../device/process.c -o ../device/process.o
+	$(CC) -c $(CFLAGS)  $(DEVFLAG) ../device/process.c -o ../device/process.o
+
+../device/loopback.o: ../device/loopback.c ../device/loopback.h
+	$(CC) -c $(CFLAGS)  $(DEVFLAG) ../device/loopback.c -o ../device/loopback.o
+
 
 ../flags/flags.o: ../flags/flags.c ../flags/flags.h
-	cc -c $(CFLAGS) $(DEVFLAG) ../flags/flags.c -o ../flags/flags.o
+	$(CC) -c $(CFLAGS) $(DEVFLAG) ../flags/flags.c -o ../flags/flags.o
 
 # Clean everything
 clean:

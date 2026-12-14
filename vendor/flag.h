@@ -65,7 +65,7 @@
 #endif // FLAGS_CAP
 
 #ifndef FLAG_LIST_INIT_CAP
-#define FLAG_LIST_INIT_CAP 8
+#define FLAG_LIST_INIT_CAP 32
 #endif // FLAG_LIST_INIT_CAP
 
 // Works with both Flag_List and Flag_List_Mut

@@ -48,6 +48,7 @@ typedef struct {
 } RtspHost;
 
 extern volatile sig_atomic_t sig_atomic;
+#define program_should_close (sig_atomic != 0)
 
 int device_open(Device *device);
 void device_close(Device *device);
@@ -70,5 +71,3 @@ int device_capture_jpeg(Device *device, unsigned char **data, size_t *length);
 
 int device_run(Device *device);
 size_t loopback_write(int fd, DeviceBuffer *buffer);
-
-void report_error();

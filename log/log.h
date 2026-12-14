@@ -2,7 +2,9 @@
 #include <stdio.h>
 
 typedef enum : int {
-  DEV_LOG_INFO = 2,
+  DEV_LOG_RESERVED_1,
+  DEV_LOG_RESERVED_2,
+  DEV_LOG_INFO,
   DEV_LOG_WARN,
   DEV_LOG_ERROR,
   DEV_LOG_FATAL,
@@ -26,8 +28,6 @@ typedef struct {
   const char *back;
 } text_color_codes;
 
-extern dev_log_level loglevel;
-
 int print_color_log(int level, const char *fmt, ...);
 
 #define print_log(args...)                                                     \
@@ -42,3 +42,4 @@ int print_color_log(int level, const char *fmt, ...);
 // #endif
 
 void set_log_level(dev_log_level level);
+void report_error();

@@ -2,6 +2,8 @@
 #include <stdarg.h>
 #include <stdint.h>
 #include <time.h>
+#include <errno.h>
+#include <string.h>
 
 dev_log_level loglevel = DEV_LOG_INFO;
 void set_log_level(dev_log_level level) { loglevel = level; }
@@ -39,8 +41,10 @@ int print_color_log(int level, const char *format, ...) {
     code = color_codes[DEV_TEXT_CYAN];
     break;
   case DEV_LOG_ERROR:
-  case DEV_LOG_FATAL:
     code = color_codes[DEV_TEXT_RED];
+    break;
+  case DEV_LOG_FATAL:
+    code = color_codes[DEV_TEXT_MAGENTA];
     break;
   default:
     code = color_codes[DEV_TEXT_ORANGE];
@@ -54,4 +58,10 @@ int print_color_log(int level, const char *format, ...) {
   va_end(argument_list);
   fprintf(stderr, "%s\n", color_codes[DEV_TEXT_DISTRO].fore);
   return count + 1;
+}
+
+void report_error() {
+  if (errno != 0) {
+    print_log(DEV_LOG_ERROR, "%s", strerror(errno));
+  }
 }

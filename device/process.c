@@ -1,29 +1,30 @@
 
+#include "process.h"
+#include "../vendor/stb_image.h"
+#include "../vendor/stb_image_write.h"
+#include "../log/log.h"
+#include "device.h"
+
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
+#include <ftw.h>
 
-#include "../vendor/stb_image.h"
-#include "../vendor/stb_image_write.h"
-
-#include "device.h"
-#include "../log/log.h"
-#include "process.h"
 
 volatile sig_atomic_t sig_atomic = 0;
-void signal_handler(int signal) {
-  print_log(DEV_LOG_INFO, "Detected signal: %s", strsignal(signal));
-  sig_atomic = signal;
-}
+void signal_handler(int signal) { sig_atomic = signal; }
 
 typedef enum {
   SCAN_FLAGS,
@@ -145,8 +146,9 @@ int device_run_loopback_write(Device *device, int rewrite) {
   int consecutive_errors = 0;
   size_t count = 0;
 
-  for (; sig_atomic == 0;) {
+  for (;;) {
     status = device_capture(device, &buffer);
+
     if (status) {
       print_log(DEV_LOG_ERROR, "Capturing device %s:%d", device->path, errno);
       report_error();
@@ -169,6 +171,10 @@ int device_run_loopback_write(Device *device, int rewrite) {
       if (consecutive_errors >= max_consecutive_errors) {
         print_log(DEV_LOG_INFO, "Maximum errors exceeded for %s:%d. closing...",
                   device->loop, consecutive_errors);
+        break;
+      }
+
+      if (program_should_close) {
         break;
       }
     }
@@ -195,7 +201,7 @@ int device_run_ffmpeg(Device *device, RtspHost *host) {
   }
 
   DeviceBuffer buffer;
-  for (; sig_atomic == 0;) {
+  for (;;) {
     status = device_capture(device, &buffer);
     if (status) {
       print_log(DEV_LOG_ERROR, "Capturing device %s", device->path);
@@ -206,6 +212,9 @@ int device_run_ffmpeg(Device *device, RtspHost *host) {
     if (status == 0) {
       print_log(DEV_LOG_ERROR, "ffmpeg_write%s", device->path);
       report_error();
+      break;
+    }
+    if (program_should_close) {
       break;
     }
   }
@@ -278,11 +287,11 @@ Pipeline *ffmpeg_start_rendering(RtspHost *host, size_t width, size_t height,
     char outName[128];
     snprintf(outName, sizeof(outName), "rtsp:%s:%s/%s", host->address,
              host->port, host->alias);
-
-    // ffmpeg -f jpeg_pipe -framerate 30 -pix_fmt yuv420p -s 1280x720 -i pipe:
-    // -b:v 600k -c:v libx264 -f rtsp -pix_fmt yuv420p -preset ultrafast
-    // rtsp:10.0.0.7:8554/crow01
-    //
+    /*
+     ffmpeg -f jpeg_pipe -framerate 30 -pix_fmt yuv420p -s 1280x720 -i pipe:
+       -b:v 600k -c:v libx264 -f rtsp -pix_fmt yuv420p -preset ultrafast
+       rtsp:10.0.0.7:8554/crow01
+     */
     int status = execlp("ffmpeg", "ffmpeg",      //
                         "-hide_banner",          //
                         "-loglevel", "error",    //
@@ -356,11 +365,208 @@ int ffmpeg_end_rendering(Pipeline *pipeline, int cancel) {
   print_log(DEV_LOG_ERROR, "FFMPEG: ffmpeg retry limit exceeded %d", i);
   return -1;
 }
+#define CONTROLDEVICE "/dev/v4l2loopback"
+#define CONTROLMODULE "modprobe v4l2loopback"
 
 int device_check_loop_back(const char *path) {
-  // int fd = open(path, O_RDWR);
-  // if (fd == -1) {
-  //   return -1;
-  // }
+  int module_found = 0;
+  int module_loaded = 0;
+  // int device_found = 0;
+  // check for loopback module
+  // stat(const char *restrict file, struct stat *restrict buf)
+  int controlfd = open(CONTROLDEVICE, O_RDONLY);
+
+  if (controlfd > 0) {
+#ifdef DEV_DEBUG
+    print_log(DEV_LOG_INFO, "device_check_loop_back: control device %s found",
+              CONTROLDEVICE);
+#endif
+    close(controlfd);
+    module_found = 1;
+  } else {
+    print_log(DEV_LOG_WARN,
+              "device_check_loop_back: failed to open control device %s",
+              CONTROLDEVICE);
+    report_error();
+
+    print_log(DEV_LOG_INFO, "device_check_loop_back: attempting to load %s",
+              CONTROLDEVICE);
+
+    int ret = system(CONTROLMODULE);
+    if (WIFSIGNALED(ret) &&
+        (WTERMSIG(ret) == SIGINT || WTERMSIG(ret) == SIGQUIT)) {
+      print_log(DEV_LOG_ERROR, "device_check_loop_back: modprobe failed %s:%d",
+                path, ret);
+      report_error();
+      return -1;
+    }
+#ifdef DEV_DEBUG
+    if (!ret) {
+      module_loaded = 1;
+      print_log(DEV_LOG_INFO,
+                "device_check_loop_back: loaded successfully %s:%d",
+                CONTROLDEVICE, ret);
+    } else {
+      print_log(DEV_LOG_INFO,
+                "device_check_loop_back: modprobe appears to have failed %s:%d",
+                CONTROLDEVICE, ret);
+    }
+#endif
+  }
+
+  if (!module_loaded && !module_found) {
+    print_log(DEV_LOG_ERROR,
+              "device_check_loop_back: failed to find or load %s",
+              CONTROLMODULE);
+    print_log(DEV_LOG_INFO, "try installing %s with", CONTROLMODULE);
+    print_log(DEV_LOG_INFO, "sudo apt install %s", CONTROLMODULE);
+    return -1;
+  }
+
+  int fd = open(path, O_RDWR);
+  int status = 0;
+
+  if (fd == -1) {
+    if (module_found) {
+      print_log(DEV_LOG_ERROR, "device_check_loop_back: failed to open %s",
+                path);
+      report_error();
+      return -1;
+    } else if (module_loaded) {
+      print_log(DEV_LOG_INFO,
+                "device_check_loop_back: module loaded failed to open %s",
+                path);
+      report_error();
+      print_log(DEV_LOG_INFO, "device_check_loop_back: next step create%s",
+                path);
+      return 0;
+    }
+  }
+
+  if (module_loaded) {
+    print_log(
+        DEV_LOG_ERROR,
+        "device_check_loop_back: opened %s before %s loaded it can't be a "
+        "loopback device",
+        path, CONTROLMODULE);
+    goto close_device;
+  }
+
+  print_log(DEV_LOG_WARN,
+            "device_check_loop_back: opened %s and %s found so it might be a "
+            "loopback device",
+            path, CONTROLMODULE);
+
+close_device:
+  if (status) {
+    print_log(DEV_LOG_ERROR, "device_check_loop_back: failed to close %s",
+              path);
+    report_error();
+    return -1;
+  }
+  return 0;
+}
+
+#define RUN_MAX_ARGS 256
+#define RUN_MAX_ARGS_BUFFER 2048
+
+int run_system_command(char *program, int argc, ...) {
+
+  if (argc+1 > RUN_MAX_ARGS) {
+    print_log(DEV_LOG_ERROR, "run_system_command: argc=%d exceeds maximum=%d",
+              argc, RUN_MAX_ARGS);
+    report_error();
+    return -1;
+  }
+
+  pid_t child = fork();
+  if (child < 0) {
+    print_log(DEV_LOG_ERROR, "run_system_command: fork");
+    report_error();
+    return -1;
+  }
+
+  if (child == 0) {
+    char *argv[RUN_MAX_ARGS] = {0};
+    char args[RUN_MAX_ARGS_BUFFER] = {0};
+    int status = 0;
+    size_t buffer_index = 0;
+
+    va_list argument_list;
+    va_start(argument_list, argc);
+
+    argv[0] = program;
+    for (int i = 0; i < argc; i++) {
+      assert(buffer_index < RUN_MAX_ARGS_BUFFER);
+      size_t max_size = RUN_MAX_ARGS_BUFFER - buffer_index - 1;
+      char *p =
+          strncpy(&args[buffer_index], va_arg(argument_list, char *), max_size);
+      assert(p && p==&args[buffer_index]);
+      argv[i+1] = p;
+      buffer_index += strlen(p) + 1;
+    }
+    va_end(argument_list);
+
+    printf("second time\n");
+    int i = 0;
+    for (; i < argc+1; i++) {
+      printf("%s\n", argv[i]);
+    }
+    argv[i] = NULL;
+    // exit(0);
+
+    status = execvp(program, argv);
+    if (status) {
+      print_log(DEV_LOG_ERROR, "run_system_command: program=%s, status=%d",
+                program, status);
+      report_error();
+      exit(1);
+    }
+#ifdef DEV_DEBUG
+    print_log(DEV_LOG_INFO, "run_system_command: command succeeded %s:%d",
+              program, status);
+#endif
+    exit(0);
+  }
+
+  int status = 0;
+  int pid = child;
+
+  for (;;) {
+    if (waitpid(pid, &status, 0) < 0) {
+      print_log(DEV_LOG_WARN, "run_system_command: child is already done: %s",
+                strerror(errno));
+      break;
+    }
+
+    if (WIFEXITED(status)) {
+      int exit_status = WEXITSTATUS(status);
+      if (exit_status != 0) {
+        print_log(DEV_LOG_INFO,
+                  "run_system_command: command exited with code %d",
+                  exit_status);
+        return exit_status;
+      }
+      break;
+    }
+
+    // if (WIFSIGNALED(status) &&
+    //     (WTERMSIG(status) == SIGINT || WTERMSIG(ret) == SIGQUIT)) {
+    //   print_log(DEV_LOG_ERROR, "device_check_loop_back: modprobe failed
+    //   %s:%d",
+    //             status);
+    // }
+
+    if (WIFSIGNALED(status) &&
+        (WTERMSIG(status) == SIGINT || WTERMSIG(status) == SIGQUIT)) {
+      print_log(DEV_LOG_INFO, "run_system_command: command terminated by %s",
+                strsignal(WTERMSIG(status)));
+      break;
+    }
+
+    if (program_should_close) {
+      break;
+    }
+  }
   return 0;
 }

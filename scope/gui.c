@@ -1,4 +1,5 @@
 #include <raylib.h>
+#include <signal.h>
 #define RAYGUI_IMPLEMENTATION
 #include "../device/device.h"
 #include "../log/log.h"
@@ -87,7 +88,13 @@ int run_gui(Device *device) {
     }
 
     EndDrawing();
+
+    if (program_should_close) {
+      break;
+    }
   }
+  // if raised from ctrl-c this has no effect
+  raise(SIGINT);
 
   if (IsTextureValid(captured.texture)) {
     UnloadTexture(captured.texture);
