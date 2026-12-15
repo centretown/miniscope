@@ -1,13 +1,14 @@
 
 #include "process.h"
+#include "../log/log.h"
 #include "../vendor/stb_image.h"
 #include "../vendor/stb_image_write.h"
-#include "../log/log.h"
 #include "device.h"
 
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <ftw.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stddef.h>
@@ -20,8 +21,6 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
-#include <ftw.h>
-
 
 volatile sig_atomic_t sig_atomic = 0;
 void signal_handler(int signal) { sig_atomic = signal; }
@@ -365,6 +364,7 @@ int ffmpeg_end_rendering(Pipeline *pipeline, int cancel) {
   print_log(DEV_LOG_ERROR, "FFMPEG: ffmpeg retry limit exceeded %d", i);
   return -1;
 }
+
 #define CONTROLDEVICE "/dev/v4l2loopback"
 #define CONTROLMODULE "modprobe v4l2loopback"
 
@@ -467,18 +467,80 @@ close_device:
   return 0;
 }
 
-#define RUN_MAX_ARGS 256
-#define RUN_MAX_ARGS_BUFFER 2048
-
-int run_system_command(char *program, int argc, ...) {
-
-  if (argc+1 > RUN_MAX_ARGS) {
-    print_log(DEV_LOG_ERROR, "run_system_command: argc=%d exceeds maximum=%d",
-              argc, RUN_MAX_ARGS);
-    report_error();
+int make_argv(ARGV_SPEC *spec, char *program, va_list argument_list) {
+  if (!spec) {
+    print_log(DEV_LOG_ERROR, "make_argv. null spec");
+    return -1;
+  }
+  if (!spec->argv) {
+    print_log(DEV_LOG_ERROR, "make_argv. null arguments");
+    return -1;
+  }
+  if (!spec->buffer) {
+    print_log(DEV_LOG_ERROR, "make_argv. null buffer");
+    return -1;
+  }
+  if (spec->max_args < 1) {
+    print_log(DEV_LOG_ERROR, "make_argv. too few arguments:%d", spec->max_args);
+    return -1;
+  }
+  if (spec->buffer_size < 256) {
+    print_log(DEV_LOG_ERROR, "make_argv. buffer size less than 256:%d",
+              spec->buffer_size);
     return -1;
   }
 
+  char **argv = spec->argv;
+  char *args = spec->buffer;
+  size_t max_args = spec->max_args;
+  size_t buffer_size = spec->buffer_size;
+  size_t buffer_index = 0;
+
+  argv[0] = program;
+  for (int i = 1; i < max_args; i++) {
+    char *arg = va_arg(argument_list, char *);
+    if (arg == NULL) {
+      argv[i] = NULL;
+      break;
+    }
+
+    assert(buffer_index < buffer_size - 2);
+    size_t max_size = buffer_size - buffer_index - 1;
+    char *p = strncpy(&args[buffer_index], arg, max_size);
+    assert(p && p == &args[buffer_index]);
+    argv[i] = p;
+    buffer_index += strlen(p) + 1;
+  }
+  va_end(argument_list);
+  return 0;
+}
+
+int run_program(char *program, ...) {
+  ARGV_SPEC spec = {0};
+  char *argv[RUN_MAX_ARGS] = {0};
+  char buffer[RUN_MAX_ARGS_BUFFER] = {0};
+  spec.argv = argv;
+  spec.max_args = RUN_MAX_ARGS;
+  spec.buffer = buffer;
+  spec.buffer_size = RUN_MAX_ARGS_BUFFER;
+  va_list argument_list;
+  va_start(argument_list, program);
+  int status = make_argv(&spec, program, argument_list);
+  if (status) {
+    print_log(DEV_LOG_ERROR, "run_program.make_argv: failed");
+    return status;
+  }
+  va_end(argument_list);
+
+  pid_t pid = run_program_argv(program, argv);
+  if (pid < 0) {
+    return -1;
+  }
+
+  return end_system_process(pid, 2);
+}
+
+int run_program_argv(char *program, char **argv) {
   pid_t child = fork();
   if (child < 0) {
     print_log(DEV_LOG_ERROR, "run_system_command: fork");
@@ -487,35 +549,8 @@ int run_system_command(char *program, int argc, ...) {
   }
 
   if (child == 0) {
-    char *argv[RUN_MAX_ARGS] = {0};
-    char args[RUN_MAX_ARGS_BUFFER] = {0};
-    int status = 0;
-    size_t buffer_index = 0;
 
-    va_list argument_list;
-    va_start(argument_list, argc);
-
-    argv[0] = program;
-    for (int i = 0; i < argc; i++) {
-      assert(buffer_index < RUN_MAX_ARGS_BUFFER);
-      size_t max_size = RUN_MAX_ARGS_BUFFER - buffer_index - 1;
-      char *p =
-          strncpy(&args[buffer_index], va_arg(argument_list, char *), max_size);
-      assert(p && p==&args[buffer_index]);
-      argv[i+1] = p;
-      buffer_index += strlen(p) + 1;
-    }
-    va_end(argument_list);
-
-    printf("second time\n");
-    int i = 0;
-    for (; i < argc+1; i++) {
-      printf("%s\n", argv[i]);
-    }
-    argv[i] = NULL;
-    // exit(0);
-
-    status = execvp(program, argv);
+    int status = execvp(program, argv);
     if (status) {
       print_log(DEV_LOG_ERROR, "run_system_command: program=%s, status=%d",
                 program, status);
@@ -528,45 +563,39 @@ int run_system_command(char *program, int argc, ...) {
 #endif
     exit(0);
   }
+  return child;
+}
 
+int end_system_process(int pid, unsigned long ms) {
   int status = 0;
-  int pid = child;
-
   for (;;) {
+    usleep(CLOCKS_PER_SEC / (ms * 1000)); // 2ms
     if (waitpid(pid, &status, 0) < 0) {
-      print_log(DEV_LOG_WARN, "run_system_command: child is already done: %s",
-                strerror(errno));
-      break;
+      print_log(DEV_LOG_WARN, "run_system_command: program already done");
+    } else {
+      print_log(DEV_LOG_INFO, "run_system_command: program is done");
     }
-
-    if (WIFEXITED(status)) {
-      int exit_status = WEXITSTATUS(status);
-      if (exit_status != 0) {
-        print_log(DEV_LOG_INFO,
-                  "run_system_command: command exited with code %d",
-                  exit_status);
-        return exit_status;
-      }
-      break;
-    }
-
-    // if (WIFSIGNALED(status) &&
-    //     (WTERMSIG(status) == SIGINT || WTERMSIG(ret) == SIGQUIT)) {
-    //   print_log(DEV_LOG_ERROR, "device_check_loop_back: modprobe failed
-    //   %s:%d",
-    //             status);
-    // }
 
     if (WIFSIGNALED(status) &&
         (WTERMSIG(status) == SIGINT || WTERMSIG(status) == SIGQUIT)) {
       print_log(DEV_LOG_INFO, "run_system_command: command terminated by %s",
                 strsignal(WTERMSIG(status)));
-      break;
     }
 
-    if (program_should_close) {
-      break;
+    if (WIFEXITED(status)) {
+      int exit_status = WEXITSTATUS(status);
+      if (exit_status == 0) {
+        return 0;
+      } else {
+        print_log(DEV_LOG_INFO,
+                  "run_system_command: command exited with code %d",
+                  exit_status);
+      }
+
+      return -1;
     }
+
+    break;
   }
-  return 0;
+  return -1;
 }

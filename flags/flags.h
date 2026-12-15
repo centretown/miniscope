@@ -3,6 +3,7 @@
 #include <stdbool.h>
 
 extern bool *flag_help;
+extern bool *flag_verbose;
 extern char *flag_input;
 extern char **flag_loop;
 extern char **flag_host;

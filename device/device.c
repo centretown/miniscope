@@ -224,7 +224,6 @@ void free_buffers(Device *device) {
     report_error();
 }
 
-
 int device_capture(Device *device, DeviceBuffer *buffer) {
   int status = 0;
   if (device->buffer_index != buffer_invalid) {
@@ -234,7 +233,9 @@ int device_capture(Device *device, DeviceBuffer *buffer) {
         .memory = V4L2_MEMORY_MMAP,
     };
 #ifdef DEV_DEBUG
-    print_log(DEV_DEBUG, "device_capture:VIDIOC_QBUF");
+    if (*flag_verbose) {
+      print_log(DEV_DEBUG, "device_capture:VIDIOC_QBUF");
+    }
 #endif
     status = ioctl(device->fd, VIDIOC_QBUF, &buf);
     if (status) {
@@ -248,7 +249,9 @@ int device_capture(Device *device, DeviceBuffer *buffer) {
       .memory = V4L2_MEMORY_MMAP,
   };
 #ifdef DEV_DEBUG
-  print_log(DEV_DEBUG, "device_capture:VIDIOC_DQBUF");
+  if (*flag_verbose) {
+    print_log(DEV_DEBUG, "device_capture:VIDIOC_DQBUF");
+  }
 #endif
   status = ioctl(device->fd, VIDIOC_DQBUF, &buf);
   if (status) {
@@ -263,8 +266,11 @@ int device_capture(Device *device, DeviceBuffer *buffer) {
   buffer->sequence = buf.sequence;
 
 #ifdef DEV_DEBUG
-  print_log(DEV_DEBUG, "index=%u count=%ld pos=%d seq=%d", device->buffer_index,
-            buffer->capture_count, buffer->position, buffer->sequence);
+  if (*flag_verbose) {
+    print_log(DEV_DEBUG, "index=%u count=%ld pos=%d seq=%d",
+              device->buffer_index, buffer->capture_count, buffer->position,
+              buffer->sequence);
+  }
 #endif
   return status;
 }

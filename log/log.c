@@ -1,9 +1,9 @@
-#include "../log/log.h"
+#include "log.h"
+#include <errno.h>
 #include <stdarg.h>
 #include <stdint.h>
-#include <time.h>
-#include <errno.h>
 #include <string.h>
+#include <time.h>
 
 dev_log_level loglevel = DEV_LOG_INFO;
 void set_log_level(dev_log_level level) { loglevel = level; }
@@ -22,11 +22,6 @@ text_color_codes color_codes[] = {
 
 int print_color_log(int level, const char *format, ...) {
 
-#ifndef DEV_DEBUG
-  if (level < loglevel)
-    return 0;
-#endif
-
   static clock_t clock_start = {0};
   if (clock_start == 0) {
     clock_start = clock();
@@ -38,16 +33,16 @@ int print_color_log(int level, const char *format, ...) {
     code = color_codes[DEV_TEXT_GREEN];
     break;
   case DEV_LOG_WARN:
-    code = color_codes[DEV_TEXT_CYAN];
+    code = color_codes[DEV_TEXT_ORANGE];
     break;
   case DEV_LOG_ERROR:
     code = color_codes[DEV_TEXT_RED];
     break;
   case DEV_LOG_FATAL:
-    code = color_codes[DEV_TEXT_MAGENTA];
+    code = color_codes[DEV_TEXT_RED];
     break;
   default:
-    code = color_codes[DEV_TEXT_ORANGE];
+    code = color_codes[DEV_TEXT_LIGHTGRAY];
     break;
   }
 
@@ -63,5 +58,11 @@ int print_color_log(int level, const char *format, ...) {
 void report_error() {
   if (errno != 0) {
     print_log(DEV_LOG_ERROR, "%s", strerror(errno));
+  }
+}
+
+void report_warning() {
+  if (errno != 0) {
+    print_log(DEV_LOG_WARN, "%s", strerror(errno));
   }
 }

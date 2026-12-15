@@ -1,4 +1,5 @@
 #pragma once
+#include "../flags/flags.h"
 #include <stdio.h>
 
 typedef enum : int {
@@ -34,12 +35,8 @@ int print_color_log(int level, const char *fmt, ...);
   do {                                                                         \
     fprintf(stderr, "%s:%04d: ", __FILE__, __LINE__);                          \
     print_color_log(args);                                                     \
-  } while (0)
-
-// #ifdef DEV_DEBUG
-// #else
-// #define print_log(args...) print_color_log(args)
-// #endif
+  } while (0);
 
 void set_log_level(dev_log_level level);
 void report_error();
+void report_warning();

@@ -11,8 +11,11 @@ void usage(FILE *stream, const char *app_name) {
 }
 
 static const char *helpMessage = "Print this help to stdout and exit with 0";
+static const char *verboseMessage = "Show detailed messages.";
 bool *flag_help = NULL;
 bool *flag_help_short = NULL;
+bool *flag_verbose = NULL;
+bool *flag_verbose_short = NULL;
 char *flag_input = NULL;
 char **flag_loop = NULL;
 char **flag_host = NULL;
@@ -23,6 +26,8 @@ void process_flags(int argc, char **argv) {
   const char *app_name = argv[0];
   flag_help_short = flag_bool("h", false, helpMessage);
   flag_help = flag_bool("-help", false, helpMessage);
+  flag_verbose = flag_bool("v", false, verboseMessage);
+  flag_verbose_short = flag_bool("-verbose", false, verboseMessage);
   flag_loop = flag_str("-loop", "/dev/video2", "Loopback camera device path");
   flag_host = flag_str("-host", "10.0.0.7", "RTSP host address");
   flag_port = flag_str("-port", "8554", "RTSP host port");
@@ -48,11 +53,13 @@ void process_flags(int argc, char **argv) {
     usage(stdout, app_name);
     exit(0);
   }
+
+  *flag_verbose = *flag_verbose || *flag_verbose_short;
 }
 
 void print_flags() {
   int width = 10;
-  printf("%-*s => %s\n", width+1, "input path", flag_input);
+  printf("%-*s => %s\n", width + 1, "input path", flag_input);
   printf("-%-*s => %s\n", width, flag_name(flag_loop), *flag_loop);
   printf("-%-*s => %s\n", width, flag_name(flag_host), *flag_host);
   printf("-%-*s => %s\n", width, flag_name(flag_port), *flag_port);

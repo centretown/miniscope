@@ -2,6 +2,15 @@
 
 #include "device.h"
 
+#define RUN_MAX_ARGS 256
+#define RUN_MAX_ARGS_BUFFER 2048
+typedef struct {
+  char **argv;
+  size_t max_args;
+  char *buffer;
+  size_t buffer_size;
+} ARGV_SPEC;
+
 int setup_device(Device *device, char *in, char *out);
 int teardown_device(Device *device);
 int device_run_loopback_write(Device *device, int rewrite);
@@ -14,4 +23,7 @@ int ffmpeg_end_rendering(Pipeline *pipeline, int cancel);
 
 void device_handle_interrupt(void);
 int device_check_loop_back(const char *path);
-int run_system_command(char *program, int argc, ...);
+int run_program(char *program, ...);
+int make_argv(ARGV_SPEC *spec, char *program, va_list argument_list);
+int run_program_argv(char *program, char **argv);
+int end_system_process(int pid, unsigned long ms);

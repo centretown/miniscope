@@ -1,6 +1,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <string.h>
+#include <time.h>
 
 #include "../device/loopback.h"
 #include "../device/process.h"
@@ -57,47 +58,55 @@ int test_device_setup(int argc, char **argv) {
 
 int test_exe(int argc, char **argv) {
   print_flags();
-  int status = run_system_command("ls", 4, "-F", "-s", "-1", "..");
+  int status = run_program("ls", "-F", "-s", "-1", "-h", "..", NULL);
   if (status) {
-    print_log(DEV_LOG_FATAL, "test_exe.run_system_command failed: status=%d", status);
+    print_log(DEV_LOG_FATAL, "test_exe.run_system_command failed: status=%d",
+              status);
     return status;
   }
-  status = load_v4l_loopback_module();
-  if (status) {
-    print_log(DEV_LOG_FATAL,
-              "test_exe.load_v4l_loopback_module failed: status=%d", status);
-    return status;
-  }
-  print_log(DEV_LOG_INFO,
-            "test_exe.load_v4l_loopback_module succeeded");
-
-  status = remove_v4l_loopback_module();
-  if (status) {
-    print_log(DEV_LOG_FATAL,
-              "test_exe.load_v4l_loopback_module failed: status=%d", status);
-    return status;
-  }
-  print_log(DEV_LOG_INFO,
-            "test_exe.remove_v4l_loopback_module succeeded");
-
   return 0;
 }
 
 int test_device_check_loop_back(int argc, char **argv) {
-  int status = -1;
   print_log(DEV_LOG_INFO, "test_device_check_loop_back...");
+  int status = -1;
 
-  print_log(DEV_LOG_INFO, "is_v4l_loopback_module_loaded?");
   int loaded = is_v4l_loopback_module_loaded();
-  print_log(DEV_LOG_INFO, "is_v4l_loopback_module_loaded=%s",
-            (loaded == 1) ? "true" : "false");
+  print_log(DEV_LOG_INFO,
+            "test_device_check_loop_back.is_v4l_loopback_module_loaded=%s",
+            (loaded) ? "true" : "false");
+
   if (!loaded) {
+    print_log(DEV_LOG_INFO,
+              "test_device_check_loop_back.load_v4l_loopback_module");
     status = load_v4l_loopback_module();
     if (status) {
-      print_log(DEV_LOG_FATAL, "test_device_setup failed: status=%d", status);
+      print_log(
+          DEV_LOG_FATAL,
+          "test_device_check_loop_back.load_v4l_loopback_module failed: status=%d",
+          status);
       return 1;
     }
+  } else {
+    print_log(DEV_LOG_INFO,
+              "test_device_check_loop_back.remove_v4l_loopback_module");
+    status = remove_v4l_loopback_module();
+    if (status) {
+      print_log(DEV_LOG_FATAL,
+                "test_device_check_loop_back.load_v4l_loopback_module failed: "
+                "status=%d",
+                status);
+      return -1;
+    }
+    print_log(
+        DEV_LOG_INFO,
+        "test_device_check_loop_back.remove_v4l_loopback_module succeeded");
   }
+
+  loaded = is_v4l_loopback_module_loaded();
+  print_log(DEV_LOG_INFO,
+            "test_device_check_loop_back.is_v4l_loopback_module_loaded=%s",
+            (loaded) ? "true" : "false");
   return 0;
 
   Device device;
