@@ -1,6 +1,6 @@
 OBJS=rtsp.o ../device/process.o ../device/device.o ../log/log.o ../flags/flags.o
 TARGETS=rtsp $(OBJS)
-CFLAGS=-Wall -DLOGLEVEL=1
+CFLAGS=-xc -Wall -DLOGLEVEL=1
 # DEVFLAG = -DDEV_DEBUG=1 -g -Og
 CC=gcc
 

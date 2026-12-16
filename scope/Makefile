@@ -549,29 +549,28 @@ scope: $(OBJS)
 	$(CC) -o scope $(CFLAGS) $(INCLUDE_PATHS) $(OBJS) $(LDFLAGS) $(LDLIBS) -D$(PLATFORM) -D$(TARGET_PLATFORM)
 
 scope.o: scope.c
-	$(CC) -c $(CFLAGS)  $(INCLUDE_PATHS) scope.c
+	$(CC) -c -xc $(CFLAGS)  $(INCLUDE_PATHS) scope.c
 
 gui.o: gui.c gui.h
-	$(CC) -c $(CFLAGS)  $(INCLUDE_PATHS) gui.c
+	$(CC) -c -xc $(CFLAGS)  $(INCLUDE_PATHS) gui.c
 
 update.o: update.c update.h
-	$(CC) -c $(CFLAGS)  $(INCLUDE_PATHS) update.c
+	$(CC) -c -xc $(CFLAGS)  $(INCLUDE_PATHS) update.c
 
 ../device/device.o: ../device/device.c ../device/device.h
 	$(CC) -c $(CFLAGS)  $(DEVFLAG) ../device/device.c -o ../device/device.o
 
 ../log/log.o: ../log/log.c ../log/log.h
-	$(CC) -c $(CFLAGS)  $(DEVFLAG) ../log/log.c -o ../log/log.o
+	$(CC) -c -xc $(CFLAGS)  $(DEVFLAG) ../log/log.c -o ../log/log.o
 
 ../device/process.o: ../device/process.c ../device/process.h
-	$(CC) -c $(CFLAGS)  $(DEVFLAG) ../device/process.c -o ../device/process.o
+	$(CC) -c -xc $(CFLAGS)  $(DEVFLAG) ../device/process.c -o ../device/process.o
 
 ../device/loopback.o: ../device/loopback.c ../device/loopback.h
-	$(CC) -c $(CFLAGS)  $(DEVFLAG) ../device/loopback.c -o ../device/loopback.o
-
+	$(CC) -c -xc $(CFLAGS)  $(DEVFLAG) ../device/loopback.c -o ../device/loopback.o
 
 ../flags/flags.o: ../flags/flags.c ../flags/flags.h
-	$(CC) -c $(CFLAGS) $(DEVFLAG) ../flags/flags.c -o ../flags/flags.o
+	$(CC) -c -xc $(CFLAGS) $(DEVFLAG) ../flags/flags.c -o ../flags/flags.o
 
 # Clean everything
 clean:

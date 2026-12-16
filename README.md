@@ -12,7 +12,12 @@ A shared command line argument parsing tool thanks to [tsoding's flag.h](https:/
 
 ## loop
 
-A runnable and minimal application that reads a physical microscope/camera (V4L2 device) and writes to a virtual camera (V4L2 loopback device). The microscope/camera is now accessible via the virtual camera to most other applications including ffmpeg, ffprobe and ffplay. Inspired by OBS.
+##### Note: for Debian distros
+```
+sudo apt install v4l2loopback-dkms v4l2loopback-utils
+```
+
+A runnable and minimal application that reads a physical microscope/camera (V4L2 device) and writes to a virtual camera (V4L2 loopback device). The microscope/camera is now accessible via the virtual camera to most other applications including ffmpeg, ffprobe and ffplay. Inspired by v4l2loopback and OBS.
 
 ```
 cd loop

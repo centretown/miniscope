@@ -2,6 +2,7 @@
 
 #define FLAG_IMPLEMENTATION
 #include "../vendor/flag.h"
+
 void usage(FILE *stream, const char *app_name) {
   fprintf(stream, "Usage: %s [OPTIONS] [--] [ARGS] input_path\n", app_name);
   fprintf(stream,
@@ -10,7 +11,7 @@ void usage(FILE *stream, const char *app_name) {
   flag_print_options(stream);
 }
 
-static const char *helpMessage = "Print this help to stdout and exit with 0";
+static const char *helpMessage = "Display help and exit.";
 static const char *verboseMessage = "Show detailed messages.";
 bool *flag_help = NULL;
 bool *flag_help_short = NULL;
@@ -64,4 +65,28 @@ void print_flags() {
   printf("-%-*s => %s\n", width, flag_name(flag_host), *flag_host);
   printf("-%-*s => %s\n", width, flag_name(flag_port), *flag_port);
   printf("-%-*s => %s\n", width, flag_name(flag_alias), *flag_alias);
+}
+
+static void set_flags_group(const char *token, group_flag_spec specs[],
+                            const size_t size) {
+  for (int i = 0; i < size; i++) {
+    if (!strcmp(specs[i].name, token)) {
+      specs[i].value = true;
+    }
+  }
+}
+
+void parse_flag_group(const char *flags, group_flag_spec specs[],
+                      const size_t size) {
+#define GROUP_FLAGS_BUFFER 256
+  char tests_flags_buffer[GROUP_FLAGS_BUFFER] = {0};
+  strncpy(tests_flags_buffer, flags, GROUP_FLAGS_BUFFER - 1);
+
+  char *sep = ",";
+  char *save = NULL;
+  char *token = strtok_r(tests_flags_buffer, sep, &save);
+  while (token != NULL) {
+    set_flags_group(token, specs, size);
+    token = strtok_r(NULL, sep, &save);
+  }
 }

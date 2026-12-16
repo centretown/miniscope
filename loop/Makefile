@@ -1,6 +1,6 @@
 OBJS=loop.o ../device/process.o ../device/device.o ../log/log.o ../flags/flags.o
 TARGETS=loop $(OBJS)
-CFLAGS=-Wall -DLOGLEVEL=1
+CFLAGS=-xc -Wall -DLOGLEVEL=1
 $(CC)=gcc
 DEVFLAG = -DDEV_DEBUG=1 -g -Og
 

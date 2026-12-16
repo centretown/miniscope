@@ -3,7 +3,6 @@
 #include "process.h"
 
 #include <dirent.h>
-#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,12 +11,67 @@
 #include <time.h>
 #include <unistd.h>
 static char *device_location = "/dev";
-static char *control_device = "/dev/v4l2loopback";
+static char *control_device = "/sys/module/v4l2loopback";
 static char *control_device_name = "v4l2loopback";
 static char *control_probe = "modprobe";
 static char *control_program = "v4l2loopback-ctl";
-//
 
+//
+// Usage: v4l2loopback-ctl [OPTIONS]
+//   or:  v4l2loopback-ctl add [OPTIONS] [<outputdevice> [<capturedevice>]]
+//   or:  v4l2loopback-ctl delete <device>
+//   or:  v4l2loopback-ctl list [OPTIONS]
+//   or:  v4l2loopback-ctl query [OPTIONS] <device>
+//   or:  v4l2loopback-ctl set-fps <device> <fps>
+//   or:  v4l2loopback-ctl get-fps <device>
+//   or:  v4l2loopback-ctl set-caps <device> <caps>
+//   or:  v4l2loopback-ctl get-caps <device>
+//   or:  v4l2loopback-ctl set-timeout-image [OPTIONS] <device> <image>
+
+// v4l2loopback-ctl add
+//  --buffers <num>4
+//  --max-height 1440/2160
+//  --max-width 2560/3840
+//  --min-height 1440/2160
+//  --min-width 2560/3840
+//  --max-openers 1
+int v4l_loopback_device_add() {
+  // const char *const list[] = {
+  int status = run_program(control_program, "add", "--buffers 4",
+                           "--max-height 2160", "--max-width 3840",
+                           "--min-height 720", "--min-width 1280", NULL);
+  if (status) {
+    print_log(DEV_LOG_WARN, "Try using sudo");
+  }
+  return status;
+}
+
+int v4l_loopback_device_delete(const char *device_path) {
+  int status = run_program(control_program, "delete", device_path, NULL);
+  if (status) {
+    print_log(DEV_LOG_WARN, "Try using sudo");
+  }
+  return status;
+}
+
+int v4l_loopback_device_list() {
+  int status = run_program(control_program, "list", NULL);
+  if (status) {
+    print_log(DEV_LOG_WARN, "Try using sudo");
+  }
+  return status;
+}
+
+int v4l_loopback_device_query(const char *device_path) {
+  int status = run_program(control_program, "query", device_path, NULL);
+  if (status) {
+    print_log(DEV_LOG_WARN, "Try using sudo");
+  }
+  return status;
+}
+
+// TODO: process.c.open_module with system command this function forced sudo
+// password request without sudo on the command line
 int open_module() {
   int fd = open(control_device, O_RDONLY);
   if (fd == -1) {
@@ -29,28 +83,9 @@ int open_module() {
   return 0;
 }
 
-// v4l2loopback-ctl add
-//  --buffers <num>4
-//  --max-height 1440/2160
-//  --max-width 2560/3840
-//  --min-height 1440/2160
-//  --min-width 2560/3840
-//  --max-openers 1
-int add_v4l_loopback_device() {
-  // const char *const list[] = {
-  int ret = run_program(control_program, "v4l2loopback-ctl", "add",
-                               "--buffers 4", "--max-height 2160",
-                               "--max-width 3840", "--min-height 720",
-                               "--min-width 1280", NULL);
-  if (ret) {
-    print_log(DEV_LOG_WARN, "Try using sudo");
-  }
-  return ret;
-}
-
 int load_v4l_loopback_module() {
-  int ret = run_program(control_probe, "--first-time",
-                               control_device_name, NULL);
+  int ret =
+      run_program(control_probe, "--first-time", control_device_name, NULL);
   if (ret) {
     print_log(DEV_LOG_WARN, "Try using sudo");
   }
@@ -59,7 +94,7 @@ int load_v4l_loopback_module() {
 
 int remove_v4l_loopback_module() {
   int ret = run_program(control_probe, "--remove", "--first-time",
-                               control_device_name, NULL);
+                        control_device_name, NULL);
   if (ret) {
     print_log(DEV_LOG_WARN, "Try using sudo");
   }
