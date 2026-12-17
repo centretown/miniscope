@@ -146,6 +146,9 @@ int device_run_loopback_write(Device *device, int rewrite) {
   size_t count = 0;
 
   for (;;) {
+    if (program_should_close) {
+      break;
+    }
     status = device_capture(device, &buffer);
 
     if (status) {
@@ -153,7 +156,7 @@ int device_run_loopback_write(Device *device, int rewrite) {
       report_error();
       break;
     }
-    count = loopback_write(fd, &buffer);
+    count = device_buffer_write(&buffer, fd);
     if (count > 0) {
       consecutive_errors = 0;
     } else {
@@ -170,10 +173,6 @@ int device_run_loopback_write(Device *device, int rewrite) {
       if (consecutive_errors >= max_consecutive_errors) {
         print_log(DEV_LOG_INFO, "Maximum errors exceeded for %s:%d. closing...",
                   device->loop, consecutive_errors);
-        break;
-      }
-
-      if (program_should_close) {
         break;
       }
     }
@@ -414,7 +413,7 @@ int device_check_loop_back(const char *path) {
 #endif
   }
 
-  if (!module_loaded && !module_found) {
+  if (!(module_loaded || module_found)) {
     print_log(DEV_LOG_ERROR,
               "device_check_loop_back: failed to find or load %s",
               CONTROLMODULE);

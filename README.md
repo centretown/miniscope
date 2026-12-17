@@ -4,7 +4,7 @@ A minimal microscope/camera application. WARNING! This code is under contruction
 
 ## device
 
-A minimal and somewhat forgiving shared Video for Linux implementation. Inspired by the fact that I couldn't use my $100 microscope when it failed to open with most applications including ffmpeg and vlc. The one exception was OBS. The aforementioned applications are cornerstone.
+A minimal and somewhat forgiving shared Video for Linux implementation. Inspired by the fact that I couldn't use my $100 microscope when it failed to open with most applications including ffmpeg and vlc. The one exception was OBS. The aforementioned applications are cornerstone. [reference](https://www.kernel.org/doc/html/latest/userspace-api/media/v4l/v4l2.html)
 
 ## flags
 

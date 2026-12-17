@@ -1,6 +1,7 @@
 #pragma once
 
 #include "device.h"
+#include <stdarg.h>
 
 #define RUN_MAX_ARGS 256
 #define RUN_MAX_ARGS_BUFFER 2048

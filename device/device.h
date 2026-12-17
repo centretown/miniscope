@@ -2,12 +2,20 @@
 
 #include <linux/videodev2.h>
 #include <signal.h>
+#include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <sys/types.h>
+
+#define DEVICE_MAX_CONTROLS 64
+typedef struct {
+  struct v4l2_queryctrl controls[DEVICE_MAX_CONTROLS];
+  size_t capacity;
+  size_t size;
+} DeviceControls;
 
 typedef struct {
   const char *path;
+  int width, height;
   const char *loop;
   int fd;
   int loopfd;
@@ -54,6 +62,7 @@ int device_open(Device *device);
 void device_close(Device *device);
 int device_turn_on(Device *device);
 void device_turn_off(Device *device);
+int get_controls(int fd, DeviceControls *controls);
 
 void free_buffers(Device *device);
 int allocate_buffers(Device *device);
@@ -70,4 +79,4 @@ int device_image_invalid(DeviceImage *device_image);
 int device_capture_jpeg(Device *device, unsigned char **data, size_t *length);
 
 int device_run(Device *device);
-size_t loopback_write(int fd, DeviceBuffer *buffer);
+// size_t loopback_write(int fd, DeviceBuffer *buffer);

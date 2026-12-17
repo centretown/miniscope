@@ -1,0 +1,45 @@
+v4l2loopback-dkms/trixie-backports v4l2loopback-source/trixie-backports v4l2loopback-utils/trixie-backports v4l2loopback-utils-dbgsym/trixie-backports
+
+kernel: 7.0.0-44-generic
+
+$ v4l2loopback-ctl --help
+Usage:
+    /usr/bin/v4l2loopback-ctl [command] [args]
+
+Commands:
+     set-fps <FPS> /dev/videoX  Set device fps (if format is already
+                                negotiated).
+
+     set-timeout-image <IMAGE> /dev/videoX  Set timeout on device, and
+                                            optionally the placeholder picture,
+                                            instead of default null frame.
+
+     set-caps <CAPS> /dev/videoX  Fix format for the device (using GStreamer
+                                  caps), so it will be maintained until reset,
+                                  regardless of future readers/writers.
+
+Options:
+    FPS      frames per second, either as integer ('30') or fraction ('50/2')
+    IMAGE    image file ("no-input.png"), or 'videotestsrc'
+    CAPS     GStreamer caps ("video/x-raw, format=UYVY, width=640, height=480"),
+             or 'any'
+    /dev/videoX  the v4l2-loopback device file you want to act on
+
+$ v4l2loopback-ctl --version
+/usr/bin/v4l2loopback-ctl 0.6
+
+Copyright (c) 2012 IOhannes m zmoelnig <zmoelnig@iem.at>
+Copyright (c) 2012 Anton Novikov (random.plant@gmail.com)
+
+dave@crow:~/src/v4l2loopback/utils$ sudo ./v4l2loopback-ctl set-caps /dev/video4 'UYVY:1920x1080@30'
+[sudo] password for dave:
+dave@crow:~/src/v4l2loopback/utils$ sudo ./v4l2loopback-ctl list
+no loopback devices found
+dave@crow:~/src/v4l2loopback/utils$ sudo ./v4l2loopback-ctl query 4
+query failed: Inappropriate ioctl for device
+dave@crow:~/src/v4l2loopback/utils$ sudo ./v4l2loopback-ctl query 2
+query failed: Inappropriate ioctl for device
+dave@crow:~/src/v4l2loopback/utils$ sudo ./v4l2loopback-ctl set-caps /dev/video4 'UYVY:1920x1080@30/4'
+dave@crow:~/src/v4l2loopback/utils$ sudo ./v4l2loopback-ctl query /dev/video4
+query failed: Inappropriate ioctl for device
+dave@crow:~/src/v4l2loopback/utils$ sudo ./v4l2loopback-ctl set-caps /dev/video4 'UYVY:3840x2160@30/4'

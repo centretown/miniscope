@@ -29,7 +29,7 @@ void process_flags(int argc, char **argv) {
   flag_help = flag_bool("-help", false, helpMessage);
   flag_verbose = flag_bool("v", false, verboseMessage);
   flag_verbose_short = flag_bool("-verbose", false, verboseMessage);
-  flag_loop = flag_str("-loop", "/dev/video2", "Loopback camera device path");
+  flag_loop = flag_str("-loop", "/dev/video4", "Loopback camera device path");
   flag_host = flag_str("-host", "10.0.0.7", "RTSP host address");
   flag_port = flag_str("-port", "8554", "RTSP host port");
   flag_alias = flag_str("-alias", "crow01", "RTSP alias");

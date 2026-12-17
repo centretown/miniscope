@@ -1,6 +1,6 @@
 OBJS=test.o ../device/process.o ../device/device.o ../log/log.o ../flags/flags.o ../device/loopback.o
 TARGETS=tests $(OBJS)
-CFLAGS=-xc -Wall -DLOGLEVEL=1
+CFLAGS= -Wall -DLOGLEVEL=1
 DEVFLAG = -DDEV_DEBUG=1 -g -Og
 CC=gcc
 

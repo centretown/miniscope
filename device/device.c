@@ -1,6 +1,5 @@
 #include "device.h"
 #include <assert.h>
-#include <errno.h>
 #include <fcntl.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -18,6 +17,42 @@
 
 const char *wrong_device = "not a V4L capture device";
 static const uint32_t buffer_invalid = -1;
+
+int get_controls(int fd, DeviceControls *controls) {
+  struct v4l2_queryctrl queryctrl = {0};
+  memset(&queryctrl, 0, sizeof(queryctrl));
+
+  int status = ioctl(fd, VIDIOC_QUERYCTRL, &queryctrl);
+  for (; controls->size < controls->capacity && !status; controls->size++) {
+    controls->controls[controls->size] = queryctrl;
+    queryctrl.id |= V4L2_CTRL_FLAG_NEXT_CTRL;
+    status = ioctl(fd, VIDIOC_QUERYCTRL, &queryctrl);
+  }
+
+  for (int id = V4L2_CID_USER_BASE; id < V4L2_CID_LASTP1; id++) {
+    queryctrl.id = id;
+    status = ioctl(fd, VIDIOC_QUERYCTRL, &queryctrl);
+    if (!status) {
+      if (controls->size < controls->capacity) {
+        controls->controls[controls->size] = queryctrl;
+        controls->size++;
+      }
+    }
+  }
+
+  for (int id = V4L2_CID_PRIVATE_BASE; controls->size < controls->capacity;
+       id++) {
+    queryctrl.id = id;
+    status = ioctl(fd, VIDIOC_QUERYCTRL, &queryctrl);
+    if (status) {
+      break;
+    }
+    controls->controls[controls->size] = queryctrl;
+    controls->size++;
+  }
+
+  return 0;
+}
 
 int device_open(Device *device) {
   int fd = open(device->path, O_RDWR);
@@ -97,8 +132,20 @@ int device_turn_on(Device *device) {
     report_error();
     return -1;
   }
-// skip VIDIOC_S_FMT
-// skip cropping
+
+  // try VIDIOC_S_FMT
+  if (device->width > 0 && device->height > 0) {
+    struct v4l2_format vid_format = device->fmt;
+    vid_format.fmt.pix.width = device->width;
+    vid_format.fmt.pix.height = device->height;
+    ret = ioctl(device->fd, VIDIOC_S_FMT, &vid_format);
+    if (ret == -1) {
+      report_error();
+      // we ignore this
+      // return -1;
+    }
+  }
+// skip cropping for now
 #ifdef DEV_DEBUG
   print_log(DEV_DEBUG, "allocate_buffers");
 #endif
@@ -335,15 +382,12 @@ size_t device_buffer_write(DeviceBuffer *buffer, int fd) {
   size_t length = device->buffer_length[device->buffer_index];
   size_t count = write(fd, source, length);
   if (count == -1) {
-    print_log(DEV_LOG_ERROR, "device_buffer_write: write");
+    print_log(DEV_LOG_ERROR, "device_buffer_write: write %d:%p:%d", fd, source,
+              length);
     report_error();
     return 0;
   }
   return count;
-}
-
-size_t loopback_write(int fd, DeviceBuffer *buffer) {
-  return device_buffer_write(buffer, fd);
 }
 
 // stbi_info2_from_memory(stbi_uc const *buffer, int len);
@@ -395,8 +439,10 @@ int device_capture_image(Device *device, DeviceImage *device_image) {
   }
 
 #ifdef DEV_DEBUG
-  stbi_info_res res = stbi_info2_from_memory(source, len);
-  print_log(DEV_DEBUG, "%d:%d:%d:%d", res.type, res.x, res.y, res.comp);
+  if (*flag_verbose) {
+    stbi_info_res res = stbi_info2_from_memory(source, len);
+    print_log(DEV_DEBUG, "%d:%d:%d:%d", res.type, res.x, res.y, res.comp);
+  }
 #endif
 
   device_image->bytes =
@@ -404,10 +450,12 @@ int device_capture_image(Device *device, DeviceImage *device_image) {
                             &device_image->height, &device_image->channels, 3);
 
 #ifdef DEV_DEBUG
-  print_log(DEV_DEBUG,
-            "length=%lu width=%d height=%d channels=%d source=%p bytes=%p", len,
-            device_image->width, device_image->height, device_image->channels,
-            source, device_image->bytes);
+  if (*flag_verbose) {
+    print_log(DEV_DEBUG,
+              "length=%lu width=%d height=%d channels=%d source=%p bytes=%p",
+              len, device_image->width, device_image->height,
+              device_image->channels, source, device_image->bytes);
+  }
 #endif
   //   if (img == NULL) {
   //     print_log(DEV_LOG_ERROR, "failed to get image %p returned", img);

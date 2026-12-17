@@ -19,13 +19,13 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  status = device_check_loop_back(device.loop);
-  if (status == -1) {
-    print_log(DEV_LOG_ERROR, "Failed loopback check loop=%s",
-              device.loop);
-    teardown_device(&device);
-    return 1;
-  }
+  // status = device_check_loop_back(device.loop);
+  // if (status == -1) {
+  //   print_log(DEV_LOG_ERROR, "Failed loopback check loop=%s",
+  //             device.loop);
+  //   teardown_device(&device);
+  //   return 1;
+  // }
 
   status = device_run_loopback_write(&device, 0);
   if (status == -1) {

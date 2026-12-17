@@ -42,11 +42,13 @@ group_flag_spec mod_spec[] = {
 static const size_t mod_spec_size = sizeof(mod_spec) / sizeof(mod_spec[0]);
 
 enum : int {
+  LOOP_CTL_CAPS,
   LOOP_CTL_ADD,
   LOOP_CTL_DELETE,
   LOOP_CTL_LIST,
 };
 group_flag_spec ctl_spec[] = {
+    {.name = "caps", .value = false},
     {.name = "add", .value = false},
     {.name = "remove", .value = false},
     {.name = "list", .value = false},
@@ -127,12 +129,38 @@ int test_exe(int argc, char **argv) {
   }
   return 0;
 }
+int test_ctl_caps(int argc, char **argv) {
+  print_log(DEV_LOG_INFO, "\n\ntest_ctl_caps...");
+  int loaded = is_v4l_loopback_module_loaded();
+  print_log(DEV_LOG_INFO, "test_ctl_caps.is_v4l_loopback_module_loaded=%s",
+            (loaded) ? "true" : "false");
+  if (!loaded) {
+    int status = load_v4l_loopback_module();
+    if (status) {
+      print_log(DEV_LOG_FATAL,
+                "test_ctl_caps.load_v4l_loopback_module failed: "
+                "status=%d",
+                status);
+      return -1;
+    }
+  }
+
+  int status = v4l_loopback_device_set_caps(*flag_loop);
+  if (status) {
+    print_log(DEV_LOG_FATAL,
+              "test_ctl_caps.v4l_loopback_device_set_caps failed: "
+              "status=%d",
+              status);
+    return -1;
+  }
+
+  return 0;
+}
 
 int test_mod_detect(int argc, char **argv) {
   print_log(DEV_LOG_INFO, "\n\ntest_mod_detect...");
   int loaded = is_v4l_loopback_module_loaded();
-  print_log(DEV_LOG_INFO,
-            "test_device_check_loop_back.is_v4l_loopback_module_loaded=%s",
+  print_log(DEV_LOG_INFO, "test_mod_detect.is_v4l_loopback_module_loaded=%s",
             (loaded) ? "true" : "false");
 
   return 0;
@@ -167,15 +195,30 @@ int test_mod_delete(int argc, char **argv) {
 
 int main(int argc, char **argv) {
 
-  flag_test = flag_str("-test", "",
-                       "test: log, flags, setup, check_loop, exe\n"
-                       "\teg: --test flags,setup,check_loop,exe)");
-  flag_test_mod = flag_str("-mod", "",
-                           "mod: add, remove\n"
-                           "\teg: --mod add,remove)");
-  flag_test_ctl = flag_str("-ctl", "",
-                           "ctl: list, add, remove\n"
-                           "\teg: --ctl add,remove,list)");
+  flag_test =
+      flag_str("-test", "",
+               "test: log, flags, log, exe, setup, all\n"
+               "\t    flags    - display usage text, flag values end exit\n"
+               "\t    log      - run the logging test\n"
+               "\t    exe      - run the external 'ls' command with flags\n"
+               "\t    setup    - test the camera setup procedure\n"
+               "\t    all      - test all of the above except flags\n"
+               "\teg: --test flags,setup,check_loop,exe)");
+  flag_test_mod =
+      flag_str("-mod", "",
+               "mod (may require sudo): add, remove, detect\n"
+               "\t    add      - load the v4lloopback module\n"
+               "\t    delete   - unload the v4lloopback module\n"
+               "\t    detect   - see if v4lloopback module is loaded\n"
+               "\teg: --mod add,detect)");
+  flag_test_ctl = //
+      flag_str("-ctl", "",
+               "ctl (may require sudo): caps, add, delete, list\n"
+               "\t    caps     - set-caps v4lloopback device\n"
+               "\t    add      - add a v4lloopback device\n"
+               "\t    delete   - remove a v4lloopback device\n"
+               "\t    list     - list all v4lloopback devices\n"
+               "\teg: --ctl add,list)");
 
   process_flags(argc, argv);
 
@@ -198,8 +241,10 @@ int main(int argc, char **argv) {
         return status;
       }
       // we want display all flag values without invoking them
-      // so stop now
-      stop_now = 1;
+      // so stop now unless 'all' has been chosen
+      if (!test_spec[TEST_ALL].value) {
+        stop_now = 1;
+      }
       break;
     case TEST_LOG:
       status = test_log(argc, argv);
@@ -261,6 +306,9 @@ int main(int argc, char **argv) {
       continue;
     }
     switch (i) {
+    case LOOP_CTL_CAPS:
+      status = test_ctl_caps(argc, argv);
+      break;
     case LOOP_CTL_ADD:
       break;
     case LOOP_CTL_DELETE:
