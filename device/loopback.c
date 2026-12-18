@@ -235,7 +235,7 @@ int open_module() {
 int load_v4l_loopback_module() {
   int ret = run_program(
       control_probe, "v4l2loopback", "video_nr=4,6,8",
-      "card_label='microscope loop','spare loop 1','spare loop 2'", NULL);
+      "card_label=\"microscope loop,spare loop 1,spare loop 2\"", NULL);
   if (ret) {
     check_sudo();
   }
