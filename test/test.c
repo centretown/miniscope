@@ -42,16 +42,16 @@ group_flag_spec mod_spec[] = {
 static const size_t mod_spec_size = sizeof(mod_spec) / sizeof(mod_spec[0]);
 
 enum : int {
-  LOOP_CTL_CAPS,
-  LOOP_CTL_ADD,
-  LOOP_CTL_DELETE,
-  LOOP_CTL_LIST,
+  DEV_CTL_CAPS,
+  DEV_CTL_LIST,
+  DEV_CTL_ADD,
+  DEV_CTL_DELETE,
 };
 group_flag_spec ctl_spec[] = {
     {.name = "caps", .value = false},
+    {.name = "list", .value = false},
     {.name = "add", .value = false},
     {.name = "remove", .value = false},
-    {.name = "list", .value = false},
 };
 static const size_t ctl_spec_size = sizeof(ctl_spec) / sizeof(ctl_spec[0]);
 
@@ -193,8 +193,22 @@ int test_mod_delete(int argc, char **argv) {
   return 0;
 }
 
-int main(int argc, char **argv) {
+int test_find_devices(int argc, char **argv) {
+  print_log(DEV_LOG_INFO, "\ntest_find_devices...");
+  DeviceInfo infos[10] = {0};
+  int status = find_devices_shallow(infos, 10);
+  if (status < 0) {
+    print_log(DEV_LOG_FATAL,
+              "test_find_devices.scan_devices_dir failed: "
+              "status=%d",
+              status);
+    return -1;
+  }
+  return 0;
+}
 
+int main(int argc, char **argv) {
+  initialiaze_flags();
   flag_test =
       flag_str("-test", "",
                "test: log, flags, log, exe, setup, all\n"
@@ -214,10 +228,9 @@ int main(int argc, char **argv) {
   flag_test_ctl = //
       flag_str("-ctl", "",
                "ctl (may require sudo): caps, add, delete, list\n"
+               "\t    list     - list all v4l devices\n"
                "\t    caps     - set-caps v4lloopback device\n"
-               "\t    add      - add a v4lloopback device\n"
                "\t    delete   - remove a v4lloopback device\n"
-               "\t    list     - list all v4lloopback devices\n"
                "\teg: --ctl add,list)");
 
   process_flags(argc, argv);
@@ -306,19 +319,20 @@ int main(int argc, char **argv) {
       continue;
     }
     switch (i) {
-    case LOOP_CTL_CAPS:
+    case DEV_CTL_CAPS:
       status = test_ctl_caps(argc, argv);
       break;
-    case LOOP_CTL_ADD:
+    case DEV_CTL_LIST:
+      status = test_find_devices(argc, argv);
       break;
-    case LOOP_CTL_DELETE:
+    case DEV_CTL_ADD:
       break;
-    case LOOP_CTL_LIST:
+    case DEV_CTL_DELETE:
       break;
     }
   }
 
-  print_log(DEV_LOG_INFO, "\n\ntesting complete");
+  print_log(DEV_LOG_INFO, "testing complete");
   for (int i = 0; i < test_spec_size; i++) {
     if (test_spec[i].value || test_spec[TEST_ALL].value) {
       print_log(DEV_LOG_INFO, "tested and passed %s", test_spec[i].name);

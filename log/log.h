@@ -1,5 +1,4 @@
 #pragma once
-#include "../flags/flags.h"
 #include <stdio.h>
 
 typedef enum : int {

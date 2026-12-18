@@ -11,12 +11,12 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
-static char *device_location = "/dev";
+
 static char *control_device = "/sys/module/v4l2loopback";
-static char *control_device_a = "/dev/v4l2loopback";
+// static char *control_device_a = "/dev/v4l2loopback";
 static char *control_device_name = "v4l2loopback";
 static char *control_probe = "modprobe";
-static char *control_program = "v4l2loopback-ctl";
+// static char *control_program = "v4l2loopback-ctl";
 static char *control_program_a =
     "/home/dave/src/v4l2loopback/utils/v4l2loopback-ctl";
 //
@@ -63,12 +63,10 @@ int control_set_value(int fd, int cid, int value) {
   return status;
 }
 
-#define FPS_BUFFER_SIZE 128
-int result = 1;
-char sys_device_name[FPS_BUFFER_SIZE] = {0};
-char fps_buffer[FPS_BUFFER_SIZE] = {0};
-
 int loopback_control_set_fps(const char *devicename, const char *fps) {
+#define FPS_BUFFER_SIZE 128
+  char sys_device_name[FPS_BUFFER_SIZE] = {0};
+  char fps_buffer[FPS_BUFFER_SIZE] = {0};
 
   char *device_suffix = strrchr(devicename, '/');
   if (device_suffix == NULL) {
@@ -99,16 +97,16 @@ int loopback_control_set_fps(const char *devicename, const char *fps) {
     print_log(DEV_LOG_ERROR, "loopback_control_set_fps. failed to set fps %s",
               sys_device_name);
     report_error();
-    goto done;
+    close(fd);
+    return -1;
   }
 
-  result = 0;
-done:
   close(fd);
   return 0;
 }
 
 int v4l_loopback_device_set_caps(const char *device_path) {
+
   int fd = open(device_path, O_RDWR);
   if (fd == -1) {
     print_log(DEV_LOG_ERROR, "device_open: open %s", device_path);
@@ -117,7 +115,6 @@ int v4l_loopback_device_set_caps(const char *device_path) {
   }
 
   struct v4l2_capability vid_caps;
-
   int status = ioctl(fd, VIDIOC_QUERYCAP, &vid_caps);
   if (status == -1) {
     print_log(DEV_LOG_ERROR,
@@ -131,11 +128,11 @@ int v4l_loopback_device_set_caps(const char *device_path) {
   status = ioctl(fd, VIDIOC_G_FMT, &vid_format);
   if (status == -1) {
     report_error();
-    return -1;
+    goto done;
   }
 
-  vid_format.fmt.pix.width = 3840;
-  vid_format.fmt.pix.height = 2160;
+  vid_format.fmt.pix.width = 1280;
+  vid_format.fmt.pix.height = 720;
   char fourcc_buf[5] = "MJPG";
   unsigned int fourcc = (fourcc_buf[0]) + (fourcc_buf[1] << 8) +
                         (fourcc_buf[2] << 16) + (fourcc_buf[3] << 24);
@@ -143,21 +140,22 @@ int v4l_loopback_device_set_caps(const char *device_path) {
   status = ioctl(fd, VIDIOC_S_FMT, &vid_format);
   if (status == -1) {
     report_error();
-    return -1;
+    goto done;
   }
 
-  DeviceControls controls = {0};
-  controls.capacity = DEVICE_MAX_CONTROLS;
-  status = get_controls(fd, &controls);
+  DeviceControls device_controls;
+  status = get_controls(fd, &device_controls);
   if (status == -1) {
-    return -1;
+    goto done;
   }
-  for (int i = 0; i < controls.size; i++) {
-    print_log(DEV_LOG_INFO, "%d id:%d name=%s", i, controls.controls[i].id,
-              controls.controls[i].name);
-    if (!strncmp((char *)controls.controls[i].name, "keep_format",
-                 sizeof(controls.controls[i].name))) {
-      status = control_set_value(fd, controls.controls[i].id, 1);
+
+  for (int i = 0; i < device_controls.size; i++) {
+    print_log(DEV_LOG_INFO, "%d id:%d name=%s", i,
+              device_controls.controls[i].id, device_controls.controls[i].name);
+
+    if (!strncmp((char *)device_controls.controls[i].name, "keep_format",
+                 sizeof(device_controls.controls[i].name))) {
+      status = control_set_value(fd, device_controls.controls[i].id, 1);
       if (status) {
         print_log(DEV_LOG_ERROR,
                   "v4l_loopback_device_set_caps.control_set_value failed");
@@ -167,25 +165,28 @@ int v4l_loopback_device_set_caps(const char *device_path) {
 #endif
     }
 
-    if (!strncmp((char *)controls.controls[i].name, "sustain_framerate",
-                 sizeof(controls.controls[i].name))) {
-      loopback_control_set_fps(device_path, "30");
-
-      status = control_set_value(fd, controls.controls[i].id, 1);
+    if (!strncmp((char *)device_controls.controls[i].name, "sustain_framerate",
+                 sizeof(device_controls.controls[i].name))) {
+      status = loopback_control_set_fps(device_path, "30");
+      if (status) {
+        print_log(
+            DEV_LOG_ERROR,
+            "v4l_loopback_device_set_caps.loopback_control_set_fps failed");
+        goto done;
+      }
+#
+      status = control_set_value(fd, device_controls.controls[i].id, 1);
       if (status) {
         print_log(DEV_LOG_ERROR,
                   "v4l_loopback_device_set_caps.control_set_value failed");
+        goto done;
       }
 #ifdef DEV_DEBUG
       print_log(DEV_LOG_INFO, "sustain_framerate succeeded");
 #endif
     }
   }
-  // status = run_program(control_program_a, "set-caps", device_path,
-  //                      "MJPG:3840x2160@30", NULL);
-  // if (status) {
-  //   check_sudo();
-  // }
+
 done:
   close(fd);
   return status;
@@ -228,9 +229,13 @@ int open_module() {
   return 0;
 }
 
+// 4l2loopback video_nr=4,6,8 card_label='microscope loop','spare loop1','spare
+// loop2'
+//
 int load_v4l_loopback_module() {
-  int ret =
-      run_program(control_probe, "--first-time", control_device_name, NULL);
+  int ret = run_program(
+      control_probe, "v4l2loopback", "video_nr=4,6,8",
+      "card_label='microscope loop','spare loop 1','spare loop 2'", NULL);
   if (ret) {
     check_sudo();
   }
@@ -263,46 +268,3 @@ int is_v4l_loopback_module_loaded() {
 #endif
   return !status;
 }
-
-// non-zero if accepted
-int is_v4l_loopback_device(const struct dirent *entry) {
-  // V4L2_CAP_VIDEO_CAPTURE
-  return 0;
-}
-
-int scan_v4l_loopback_devices(struct dirent ***namelist) {
-  // scandir(const char *__restrict dir, struct dirent ***__restrict namelist,
-  //         int (*selector)(const struct dirent *),
-  //         int (*cmp)(const struct dirent **, const struct dirent **)) ;
-
-  DIR *dir = opendir(device_location);
-  if (dir == NULL) {
-    print_log(DEV_LOG_ERROR, "is_v4l_loopback_module_loaded: failed to open %s",
-              device_location);
-    report_error();
-    return 1;
-  }
-
-  struct dirent *entry = readdir(dir);
-
-  for (; entry != NULL; entry = readdir(dir)) {
-
-#ifdef DEV_DEBUG
-    print_log(DEV_LOG_INFO, "%s", entry->d_name);
-#endif
-
-    if (!strcmp(entry->d_name, control_device_name)) {
-#ifdef DEV_DEBUG
-      print_log(DEV_LOG_INFO, "found %s", entry->d_name);
-#endif
-      return 1;
-    }
-  }
-
-#ifdef DEV_DEBUG
-  print_log(DEV_LOG_INFO, "did not find %s", control_device_name);
-#endif
-  return 0;
-}
-
-int loopback_open(Device *device) { return 0; }

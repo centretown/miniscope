@@ -6,6 +6,15 @@
 #include <stdint.h>
 #include <sys/types.h>
 
+typedef struct {
+  char path[256];
+  char name[32];
+  char bus_info[32];
+  char driver_name[16];
+  int driver_version[3];
+  int is_camera;
+} DeviceInfo;
+
 #define DEVICE_MAX_CONTROLS 64
 typedef struct {
   struct v4l2_queryctrl controls[DEVICE_MAX_CONTROLS];
@@ -62,6 +71,8 @@ int device_open(Device *device);
 void device_close(Device *device);
 int device_turn_on(Device *device);
 void device_turn_off(Device *device);
+
+void init_controls(DeviceControls *controls);
 int get_controls(int fd, DeviceControls *controls);
 
 void free_buffers(Device *device);
@@ -80,3 +91,4 @@ int device_capture_jpeg(Device *device, unsigned char **data, size_t *length);
 
 int device_run(Device *device);
 // size_t loopback_write(int fd, DeviceBuffer *buffer);
+int device_info(int fd, DeviceInfo *info);

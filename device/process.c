@@ -1,5 +1,11 @@
 
 #include "process.h"
+#include <linux/videodev2.h>
+
+#ifdef DEV_DEBUG
+#include "../flags/flags.h"
+#endif
+
 #include "../log/log.h"
 #include "../vendor/stb_image.h"
 #include "../vendor/stb_image_write.h"
@@ -16,6 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -364,108 +371,6 @@ int ffmpeg_end_rendering(Pipeline *pipeline, int cancel) {
   return -1;
 }
 
-#define CONTROLDEVICE "/dev/v4l2loopback"
-#define CONTROLMODULE "modprobe v4l2loopback"
-
-int device_check_loop_back(const char *path) {
-  int module_found = 0;
-  int module_loaded = 0;
-  // int device_found = 0;
-  // check for loopback module
-  // stat(const char *restrict file, struct stat *restrict buf)
-  int controlfd = open(CONTROLDEVICE, O_RDONLY);
-
-  if (controlfd > 0) {
-#ifdef DEV_DEBUG
-    print_log(DEV_LOG_INFO, "device_check_loop_back: control device %s found",
-              CONTROLDEVICE);
-#endif
-    close(controlfd);
-    module_found = 1;
-  } else {
-    print_log(DEV_LOG_WARN,
-              "device_check_loop_back: failed to open control device %s",
-              CONTROLDEVICE);
-    report_error();
-
-    print_log(DEV_LOG_INFO, "device_check_loop_back: attempting to load %s",
-              CONTROLDEVICE);
-
-    int ret = system(CONTROLMODULE);
-    if (WIFSIGNALED(ret) &&
-        (WTERMSIG(ret) == SIGINT || WTERMSIG(ret) == SIGQUIT)) {
-      print_log(DEV_LOG_ERROR, "device_check_loop_back: modprobe failed %s:%d",
-                path, ret);
-      report_error();
-      return -1;
-    }
-#ifdef DEV_DEBUG
-    if (!ret) {
-      module_loaded = 1;
-      print_log(DEV_LOG_INFO,
-                "device_check_loop_back: loaded successfully %s:%d",
-                CONTROLDEVICE, ret);
-    } else {
-      print_log(DEV_LOG_INFO,
-                "device_check_loop_back: modprobe appears to have failed %s:%d",
-                CONTROLDEVICE, ret);
-    }
-#endif
-  }
-
-  if (!(module_loaded || module_found)) {
-    print_log(DEV_LOG_ERROR,
-              "device_check_loop_back: failed to find or load %s",
-              CONTROLMODULE);
-    print_log(DEV_LOG_INFO, "try installing %s with", CONTROLMODULE);
-    print_log(DEV_LOG_INFO, "sudo apt install %s", CONTROLMODULE);
-    return -1;
-  }
-
-  int fd = open(path, O_RDWR);
-  int status = 0;
-
-  if (fd == -1) {
-    if (module_found) {
-      print_log(DEV_LOG_ERROR, "device_check_loop_back: failed to open %s",
-                path);
-      report_error();
-      return -1;
-    } else if (module_loaded) {
-      print_log(DEV_LOG_INFO,
-                "device_check_loop_back: module loaded failed to open %s",
-                path);
-      report_error();
-      print_log(DEV_LOG_INFO, "device_check_loop_back: next step create%s",
-                path);
-      return 0;
-    }
-  }
-
-  if (module_loaded) {
-    print_log(
-        DEV_LOG_ERROR,
-        "device_check_loop_back: opened %s before %s loaded it can't be a "
-        "loopback device",
-        path, CONTROLMODULE);
-    goto close_device;
-  }
-
-  print_log(DEV_LOG_WARN,
-            "device_check_loop_back: opened %s and %s found so it might be a "
-            "loopback device",
-            path, CONTROLMODULE);
-
-close_device:
-  if (status) {
-    print_log(DEV_LOG_ERROR, "device_check_loop_back: failed to close %s",
-              path);
-    report_error();
-    return -1;
-  }
-  return 0;
-}
-
 int make_argv(ARGV_SPEC *spec, char *program, va_list argument_list) {
   if (!spec) {
     print_log(DEV_LOG_ERROR, "make_argv. null spec");
@@ -597,4 +502,220 @@ int end_system_process(int pid, unsigned long ms) {
     break;
   }
   return -1;
+}
+
+static char *device_location = "/dev";
+
+// returns non zero if selected
+int device_selector(const struct dirent *entry) {
+  char filename[256 * 2] = {0};
+  snprintf(filename, sizeof(filename) - 1, "%s/%s", device_location,
+           entry->d_name);
+
+#ifdef DEV_DEBUG
+  if (*flag_verbose)
+    print_log(DEV_LOG_INFO, "%s", filename);
+#endif
+
+  struct stat device_stat = {0};
+  int status = stat(filename, &device_stat);
+  if (status) {
+#ifdef DEV_DEBUG
+    if (*flag_verbose)
+      print_log(DEV_LOG_WARN, "device_selector.stat %s", filename);
+    if (*flag_verbose)
+      report_error();
+#endif
+    return 0;
+  }
+
+  if ((device_stat.st_mode & S_IFMT) == S_IFDIR) {
+#ifdef DEV_DEBUG
+    if (*flag_verbose)
+      print_log(DEV_DEBUG, "device_selector folder selected %s", entry->d_name);
+#endif
+    // return 1;
+    return 0;
+  }
+  // device number if a device
+  int major = device_stat.st_rdev >> 8;
+  if (major != 81) {
+#ifdef DEV_DEBUG
+    if (*flag_verbose)
+      print_log(DEV_LOG_WARN, "device_selector.major != 81 %s", entry->d_name);
+#endif
+    return 0;
+  }
+  // int minor = device_stat.st_rdev & 0xff;
+
+  int fd = open(filename, O_RDWR | O_CLOEXEC, 0);
+  if (fd < 0) {
+#ifdef DEV_DEBUG
+    if (*flag_verbose)
+      print_log(DEV_LOG_WARN, "device_selector.open %s", entry->d_name);
+#endif
+    return 0;
+  }
+
+  status = fstat(fd, &device_stat);
+  if (status) {
+#ifdef DEV_DEBUG
+    if (*flag_verbose)
+      report_error();
+#endif
+    close(fd);
+    return 0;
+  }
+  major = device_stat.st_rdev >> 8;
+  if ((device_stat.st_mode & S_IFCHR) == 0) {
+#ifdef DEV_DEBUG
+    if (*flag_verbose)
+      print_log(DEV_LOG_WARN, "device_selector.S_IFCHR %s", entry->d_name);
+#endif
+    close(fd);
+    return 0;
+  }
+
+  struct v4l2_capability capability = {0};
+  status = ioctl(fd, VIDIOC_QUERYCAP, &capability);
+  if (status) {
+#ifdef DEV_DEBUG
+    if (*flag_verbose)
+      print_log(DEV_LOG_WARN, "device_selector.VIDIOC_QUERYCAP %s",
+                entry->d_name);
+    if (*flag_verbose)
+      report_error();
+#endif
+    close(fd);
+    return 0;
+  }
+
+  int32_t caps = capability.capabilities;
+  if (caps & V4L2_CAP_DEVICE_CAPS) {
+    caps = capability.device_caps;
+  }
+
+  if ((caps & V4L2_CAP_VIDEO_CAPTURE) == 0) {
+#ifdef DEV_DEBUG
+    if (*flag_verbose)
+      print_log(DEV_LOG_WARN, "device_selector.V4L2_CAP_VIDEO_CAPTURE %s",
+                entry->d_name);
+#endif
+    close(fd);
+    return 0;
+  }
+
+  close(fd);
+  return 1;
+}
+
+int scan_devices_dir(const char *location, struct dirent ***namelist) {
+
+  int entry_count = scandir(location, namelist, device_selector, alphasort);
+  if (entry_count < 0) {
+    print_log(DEV_LOG_ERROR, "scan_devices_dir.scandir failed");
+    report_error();
+    return 0;
+  }
+  return entry_count;
+}
+
+int find_devices_shallow(DeviceInfo info[], size_t info_count) {
+  if (info == NULL) {
+    print_log(DEV_LOG_ERROR,
+              "find_devices info not specified (NULL)") return -1;
+  }
+  if (info_count < 1) {
+    print_log(DEV_LOG_ERROR, "find_devices info_count is less than one");
+    return -1;
+  }
+
+  struct dirent **namelist = NULL;
+  // const size_t depth_max = 3;
+  // size_t stack_index = 0;
+  size_t device_count = 0;
+  int entry_count = 0;
+  char *current_location = device_location;
+
+  // for (int depth = 0; depth < depth_max; depth++) {
+  entry_count = scan_devices_dir(current_location, &namelist);
+  if (entry_count == 0) {
+    print_log(DEV_LOG_WARN, "find_devices.scan_devices_dir no cameras found");
+    free(namelist);
+    return 0;
+  }
+
+  device_count = entry_count;
+  if (entry_count > info_count) {
+    print_log(DEV_LOG_WARN, "find_devices.cameras found %d exceeds capacity %d",
+              entry_count, info);
+    device_count = info_count;
+  }
+
+  for (int i = 0; i < device_count; i++) {
+    struct dirent *entry = namelist[i];
+    char pathname[256 * 2] = {0};
+    snprintf(pathname, sizeof(pathname) - 1, "%s/%s", device_location,
+             entry->d_name);
+
+    int fd = open(pathname, O_RDONLY);
+    if (fd == -1) {
+      print_log(DEV_LOG_ERROR, "find_devices.open open %s", pathname);
+      report_error();
+      continue;
+    }
+
+    strncpy(info[i].path, pathname, sizeof(info[i].path) - 1);
+    int status = device_info(fd, &info[i]);
+    if (status) {
+      print_log(DEV_LOG_INFO, "%s", info[i].path);
+      print_log(DEV_LOG_WARN, "device %s is not a camera", entry->d_name);
+      close(fd);
+      continue;
+    }
+
+    print_log(DEV_LOG_INFO, "%s", info[i].path);
+    print_log(DEV_LOG_INFO, "device a camera: %d", info[i].is_camera);
+    print_log(DEV_LOG_INFO, "name:            %s", info[i].name);
+    print_log(DEV_LOG_INFO, "driver_name:     %s", info[i].driver_name);
+    print_log(DEV_LOG_INFO, "driver_version:  %d.%d.%d",
+              info[i].driver_version[0], info[i].driver_version[1],
+              info[i].driver_version[2]);
+
+    DeviceControls device_controls;
+    status = get_controls(fd, &device_controls);
+    if (status) {
+      print_log(DEV_LOG_ERROR, "find_devices.get_controls %s", pathname);
+      close(fd);
+      continue;
+    }
+
+    print_log(DEV_LOG_INFO, "available controls:");
+    for (int i = 0; i < device_controls.size; i++) {
+      struct v4l2_queryctrl *query_ctrl = &device_controls.controls[i];
+      struct v4l2_control ctrl = {.id = query_ctrl->id, .value = -1};
+      status = ioctl(fd, VIDIOC_G_CTRL, &ctrl);
+      if (status) {
+#ifdef DEV_DEBUG
+        report_error();
+        print_log(DEV_LOG_INFO, "\tcurrent value is unknown");
+#endif
+      }
+      print_log(
+          DEV_LOG_INFO,
+          "\t%s id=%d value=%d, minimum=%d, maximum=%d, step=%d, default=%d",
+          query_ctrl->name, query_ctrl->id, ctrl.value, query_ctrl->minimum,
+          query_ctrl->maximum, query_ctrl->step, query_ctrl->default_value);
+    }
+    print_log(DEV_LOG_INFO, "\n\n");
+    close(fd);
+  }
+
+  for (int i = 0; i < entry_count; i++) {
+    free(namelist[i]);
+  }
+  free(namelist);
+
+  // }
+  return device_count;
 }

@@ -19,20 +19,23 @@ bool *flag_verbose = NULL;
 bool *flag_verbose_short = NULL;
 char *flag_input = NULL;
 char **flag_loop = NULL;
-char **flag_host = NULL;
-char **flag_port = NULL;
-char **flag_alias = NULL;
 
-void process_flags(int argc, char **argv) {
-  const char *app_name = argv[0];
+static int is_initialized = 0;
+
+void initialiaze_flags() {
   flag_help_short = flag_bool("h", false, helpMessage);
   flag_help = flag_bool("-help", false, helpMessage);
   flag_verbose = flag_bool("v", false, verboseMessage);
   flag_verbose_short = flag_bool("-verbose", false, verboseMessage);
   flag_loop = flag_str("-loop", "/dev/video4", "Loopback camera device path");
-  flag_host = flag_str("-host", "10.0.0.7", "RTSP host address");
-  flag_port = flag_str("-port", "8554", "RTSP host port");
-  flag_alias = flag_str("-alias", "crow01", "RTSP alias");
+  is_initialized = 1;
+}
+
+void process_flags(int argc, char **argv) {
+  if (!is_initialized) {
+    initialiaze_flags();
+  }
+  const char *app_name = argv[0];
 
   if (!flag_parse(argc, argv)) {
     usage(stderr, app_name);
@@ -62,9 +65,10 @@ void print_flags() {
   int width = 10;
   printf("%-*s => %s\n", width + 1, "input path", flag_input);
   printf("-%-*s => %s\n", width, flag_name(flag_loop), *flag_loop);
-  printf("-%-*s => %s\n", width, flag_name(flag_host), *flag_host);
-  printf("-%-*s => %s\n", width, flag_name(flag_port), *flag_port);
-  printf("-%-*s => %s\n", width, flag_name(flag_alias), *flag_alias);
+  printf("-%-*s => %b\n", width, flag_name(flag_verbose), *flag_verbose);
+  // printf("-%-*s => %s\n", width, flag_name(flag_host), *flag_host);
+  // printf("-%-*s => %s\n", width, flag_name(flag_port), *flag_port);
+  // printf("-%-*s => %s\n", width, flag_name(flag_alias), *flag_alias);
 }
 
 static void set_flags_group(const char *token, group_flag_spec specs[],

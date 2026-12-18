@@ -1,7 +1,9 @@
 #pragma once
 
 #include "device.h"
+#include <signal.h>
 #include <stdarg.h>
+#include <dirent.h>
 
 #define RUN_MAX_ARGS 256
 #define RUN_MAX_ARGS_BUFFER 2048
@@ -11,6 +13,9 @@ typedef struct {
   char *buffer;
   size_t buffer_size;
 } ARGV_SPEC;
+
+int find_devices_shallow(DeviceInfo info[], size_t count);
+int scan_devices_dir(const char *location, struct dirent ***namelist);
 
 int setup_device(Device *device, char *in, char *out);
 int teardown_device(Device *device);
@@ -23,7 +28,6 @@ size_t ffmpeg_write(Pipeline *pipeline, DeviceBuffer *buffer);
 int ffmpeg_end_rendering(Pipeline *pipeline, int cancel);
 
 void device_handle_interrupt(void);
-int device_check_loop_back(const char *path);
 int run_program(char *program, ...);
 int make_argv(ARGV_SPEC *spec, char *program, va_list argument_list);
 int run_program_argv(char *program, char **argv);

@@ -1,6 +1,14 @@
 #include "device.h"
+#include "../log/log.h"
+
+#ifdef DEV_DEBUG
+// need this for *flag_verbose
+#include "../flags/flags.h"
+#endif
+
 #include <assert.h>
 #include <fcntl.h>
+#include <linux/videodev2.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,18 +21,18 @@
 #include "../vendor/stb_image.h"
 #include "../vendor/stb_image_write.h"
 
-#include "../log/log.h"
-
 const char *wrong_device = "not a V4L capture device";
 static const uint32_t buffer_invalid = -1;
 
-int get_controls(int fd, DeviceControls *controls) {
+int get_controls(int fd, DeviceControls *device_controls) {
   struct v4l2_queryctrl queryctrl = {0};
-  memset(&queryctrl, 0, sizeof(queryctrl));
+  device_controls->capacity = DEVICE_MAX_CONTROLS;
+  device_controls->size = 0;
 
   int status = ioctl(fd, VIDIOC_QUERYCTRL, &queryctrl);
-  for (; controls->size < controls->capacity && !status; controls->size++) {
-    controls->controls[controls->size] = queryctrl;
+  for (; device_controls->size < device_controls->capacity && !status;
+       device_controls->size++) {
+    device_controls->controls[device_controls->size] = queryctrl;
     queryctrl.id |= V4L2_CTRL_FLAG_NEXT_CTRL;
     status = ioctl(fd, VIDIOC_QUERYCTRL, &queryctrl);
   }
@@ -33,23 +41,45 @@ int get_controls(int fd, DeviceControls *controls) {
     queryctrl.id = id;
     status = ioctl(fd, VIDIOC_QUERYCTRL, &queryctrl);
     if (!status) {
-      if (controls->size < controls->capacity) {
-        controls->controls[controls->size] = queryctrl;
-        controls->size++;
+      if (device_controls->size < device_controls->capacity) {
+        device_controls->controls[device_controls->size] = queryctrl;
+        device_controls->size++;
       }
     }
   }
 
-  for (int id = V4L2_CID_PRIVATE_BASE; controls->size < controls->capacity;
-       id++) {
+  for (int id = V4L2_CID_PRIVATE_BASE;
+       device_controls->size < device_controls->capacity; id++) {
     queryctrl.id = id;
     status = ioctl(fd, VIDIOC_QUERYCTRL, &queryctrl);
     if (status) {
       break;
     }
-    controls->controls[controls->size] = queryctrl;
-    controls->size++;
+    device_controls->controls[device_controls->size] = queryctrl;
+    device_controls->size++;
   }
+
+  return 0;
+}
+
+int device_info(int fd, DeviceInfo *info) {
+
+  struct v4l2_capability capability = {0};
+
+  int status = ioctl(fd, VIDIOC_QUERYCAP, &capability);
+  if (status == -1) {
+    print_log(DEV_LOG_ERROR, "device_info.VIDIOC_QUERYCAP %s", wrong_device);
+    report_error();
+    return -1;
+  }
+
+  memmove(info->name, capability.card, sizeof(capability.card));
+  memmove(info->bus_info, capability.bus_info, sizeof(capability.bus_info));
+  memmove(info->driver_name, capability.driver, sizeof(capability.driver));
+  info->driver_version[0] = capability.version >> 16;
+  info->driver_version[1] = capability.version >> 8 & 0xff;
+  info->driver_version[2] = capability.version & 0xff;
+  info->is_camera = 1;
 
   return 0;
 }
