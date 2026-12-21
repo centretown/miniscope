@@ -1,9 +1,9 @@
 #pragma once
 
 #include "device.h"
+#include <dirent.h>
 #include <signal.h>
 #include <stdarg.h>
-#include <dirent.h>
 
 #define RUN_MAX_ARGS 256
 #define RUN_MAX_ARGS_BUFFER 2048
@@ -14,7 +14,8 @@ typedef struct {
   size_t buffer_size;
 } ARGV_SPEC;
 
-int find_devices_shallow(DeviceInfo info[], size_t count);
+// shallow
+int find_devices(DeviceInfo info[], size_t count);
 int scan_devices_dir(const char *location, struct dirent ***namelist);
 
 int setup_device(Device *device, char *in, char *out);

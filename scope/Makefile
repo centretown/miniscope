@@ -538,7 +538,7 @@ CURRENT_MAKEFILE = $(lastword $(MAKEFILE_LIST))
 #------------------------------------------------------------------------------------------------
 #EXAMPLES_LIST_START
 OBJS = scope.o gui.o update.o process.o loopback.o device.o log.o flags.o
-DEVFLAG = -DDEV_DEBUG=1 -ggdb -Og
+# DEVFLAG = -DDEV_DEBUG=1 -ggdb -Og
 
 # Define processes to execute
 #------------------------------------------------------------------------------------------------

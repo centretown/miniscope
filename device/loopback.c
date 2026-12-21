@@ -134,8 +134,7 @@ int v4l_loopback_device_set_caps(const char *device_path) {
   vid_format.fmt.pix.width = 1280;
   vid_format.fmt.pix.height = 720;
   char fourcc_buf[5] = "MJPG";
-  unsigned int fourcc = (fourcc_buf[0]) + (fourcc_buf[1] << 8) +
-                        (fourcc_buf[2] << 16) + (fourcc_buf[3] << 24);
+  unsigned int fourcc = to_fourcc(fourcc_buf, sizeof(fourcc_buf));
   vid_format.fmt.pix.pixelformat = fourcc;
   status = ioctl(fd, VIDIOC_S_FMT, &vid_format);
   if (status == -1) {
@@ -144,7 +143,7 @@ int v4l_loopback_device_set_caps(const char *device_path) {
   }
 
   DeviceControls device_controls;
-  status = get_controls(fd, &device_controls);
+  status = fd_get_controls(fd, &device_controls);
   if (status == -1) {
     goto done;
   }
@@ -174,7 +173,7 @@ int v4l_loopback_device_set_caps(const char *device_path) {
             "v4l_loopback_device_set_caps.loopback_control_set_fps failed");
         goto done;
       }
-#
+
       status = control_set_value(fd, device_controls.controls[i].id, 1);
       if (status) {
         print_log(DEV_LOG_ERROR,
@@ -229,9 +228,6 @@ int open_module() {
   return 0;
 }
 
-// 4l2loopback video_nr=4,6,8 card_label='microscope loop','spare loop1','spare
-// loop2'
-//
 int load_v4l_loopback_module() {
   int ret = run_program(
       control_probe, "v4l2loopback", "video_nr=4,6,8",

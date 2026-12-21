@@ -1,6 +1,6 @@
 #pragma once
-#include <stdio.h>
-
+// https://clangd.llvm.org/guides/include-cleaner
+#include <stdio.h> // IWYU pragma: keep.
 typedef enum : int {
   DEV_LOG_RESERVED_1,
   DEV_LOG_RESERVED_2,

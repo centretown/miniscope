@@ -11,9 +11,6 @@ extern bool *flag_help;
 extern bool *flag_verbose;
 extern char *flag_input;
 extern char **flag_loop;
-// extern char **flag_host;
-// extern char **flag_port;
-// extern char **flag_alias;
 
 void initialiaze_flags();
 void usage(FILE *stream, const char *app_name);

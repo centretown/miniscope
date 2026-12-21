@@ -6,6 +6,9 @@
 #include <stdint.h>
 #include <sys/types.h>
 
+#define MAX_FRAME_SIZES 32
+#define MAX_FRACT 24
+
 typedef struct {
   char path[256];
   char name[32];
@@ -45,6 +48,13 @@ typedef struct {
 } DeviceBuffer;
 
 typedef struct {
+  uint32_t width;
+  uint32_t height;
+  uint32_t pixel_format;
+  struct v4l2_fract fps;
+} DeviceConfig;
+
+typedef struct {
   unsigned char *bytes;
   int width, height, channels;
   unsigned char *old_bytes;
@@ -67,13 +77,23 @@ typedef struct {
 extern volatile sig_atomic_t sig_atomic;
 #define program_should_close (sig_atomic != 0)
 
+extern const struct v4l2_frmsize_discrete common_sizes[];
+extern const size_t common_size_count;
+extern const struct v4l2_fract common_intervals[];
+extern const size_t common_interval_count;
+
 int device_open(Device *device);
 void device_close(Device *device);
 int device_turn_on(Device *device);
 void device_turn_off(Device *device);
-
+int device_get_controls(Device *device, DeviceControls *device_controls);
+int fd_get_controls(int fd, DeviceControls *device_controls);
 void init_controls(DeviceControls *controls);
-int get_controls(int fd, DeviceControls *controls);
+int fd_get_controls(int fd, DeviceControls *controls);
+int device_list_configs(Device *device, DeviceConfig config[],
+                        size_t config_count, size_t *pconfig_count);
+int fd_list_configs(int fd, DeviceConfig config[], size_t config_max,
+                    size_t *pconfig_count);
 
 void free_buffers(Device *device);
 int allocate_buffers(Device *device);
@@ -91,4 +111,13 @@ int device_capture_jpeg(Device *device, unsigned char **data, size_t *length);
 
 int device_run(Device *device);
 // size_t loopback_write(int fd, DeviceBuffer *buffer);
-int device_info(int fd, DeviceInfo *info);
+int device_info(Device *device, DeviceInfo *info);
+int fd_info(int fd, DeviceInfo *info);
+int device_log_controls(Device *device, DeviceControls *device_controls);
+int fd_log_controls(int fd, DeviceControls *device_controls);
+void log_device_info(DeviceInfo *info);
+void log_device_config(DeviceConfig *config);
+
+uint32_t to_fourcc(char fourcc_buf[5]);
+// void from_fourcc(uint32_t fourcc, char *fourcc_buf, size_t bufsize);
+void from_fourcc(uint32_t fourcc, char fourcc_buf[5]);

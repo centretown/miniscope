@@ -620,10 +620,10 @@ int scan_devices_dir(const char *location, struct dirent ***namelist) {
   return entry_count;
 }
 
-int find_devices_shallow(DeviceInfo info[], size_t info_count) {
+int find_devices(DeviceInfo info[], size_t info_count) {
   if (info == NULL) {
-    print_log(DEV_LOG_ERROR,
-              "find_devices info not specified (NULL)") return -1;
+    print_log(DEV_LOG_ERROR, "find_devices info not specified (NULL)");
+    return -1;
   }
   if (info_count < 1) {
     print_log(DEV_LOG_ERROR, "find_devices info_count is less than one");
@@ -631,16 +631,15 @@ int find_devices_shallow(DeviceInfo info[], size_t info_count) {
   }
 
   struct dirent **namelist = NULL;
-  // const size_t depth_max = 3;
-  // size_t stack_index = 0;
-  size_t device_count = 0;
+  int device_count = 0;
   int entry_count = 0;
   char *current_location = device_location;
 
-  // for (int depth = 0; depth < depth_max; depth++) {
   entry_count = scan_devices_dir(current_location, &namelist);
   if (entry_count == 0) {
+#ifdef DEV_DEBUG
     print_log(DEV_LOG_WARN, "find_devices.scan_devices_dir no cameras found");
+#endif
     free(namelist);
     return 0;
   }
@@ -660,54 +659,26 @@ int find_devices_shallow(DeviceInfo info[], size_t info_count) {
 
     int fd = open(pathname, O_RDONLY);
     if (fd == -1) {
+#ifdef DEV_DEBUG
       print_log(DEV_LOG_ERROR, "find_devices.open open %s", pathname);
       report_error();
+#endif
       continue;
     }
 
     strncpy(info[i].path, pathname, sizeof(info[i].path) - 1);
-    int status = device_info(fd, &info[i]);
+    int status = fd_info(fd, &info[i]);
     if (status) {
+#ifdef DEV_DEBUG
       print_log(DEV_LOG_INFO, "%s", info[i].path);
       print_log(DEV_LOG_WARN, "device %s is not a camera", entry->d_name);
-      close(fd);
-      continue;
-    }
-
-    print_log(DEV_LOG_INFO, "%s", info[i].path);
-    print_log(DEV_LOG_INFO, "device a camera: %d", info[i].is_camera);
-    print_log(DEV_LOG_INFO, "name:            %s", info[i].name);
-    print_log(DEV_LOG_INFO, "driver_name:     %s", info[i].driver_name);
-    print_log(DEV_LOG_INFO, "driver_version:  %d.%d.%d",
-              info[i].driver_version[0], info[i].driver_version[1],
-              info[i].driver_version[2]);
-
-    DeviceControls device_controls;
-    status = get_controls(fd, &device_controls);
-    if (status) {
-      print_log(DEV_LOG_ERROR, "find_devices.get_controls %s", pathname);
-      close(fd);
-      continue;
-    }
-
-    print_log(DEV_LOG_INFO, "available controls:");
-    for (int i = 0; i < device_controls.size; i++) {
-      struct v4l2_queryctrl *query_ctrl = &device_controls.controls[i];
-      struct v4l2_control ctrl = {.id = query_ctrl->id, .value = -1};
-      status = ioctl(fd, VIDIOC_G_CTRL, &ctrl);
-      if (status) {
-#ifdef DEV_DEBUG
-        report_error();
-        print_log(DEV_LOG_INFO, "\tcurrent value is unknown");
 #endif
-      }
-      print_log(
-          DEV_LOG_INFO,
-          "\t%s id=%d value=%d, minimum=%d, maximum=%d, step=%d, default=%d",
-          query_ctrl->name, query_ctrl->id, ctrl.value, query_ctrl->minimum,
-          query_ctrl->maximum, query_ctrl->step, query_ctrl->default_value);
+      close(fd);
+      continue;
     }
-    print_log(DEV_LOG_INFO, "\n\n");
+#ifdef DEV_DEBUG
+    log_device_info(&info[i]);
+#endif
     close(fd);
   }
 
@@ -715,7 +686,5 @@ int find_devices_shallow(DeviceInfo info[], size_t info_count) {
     free(namelist[i]);
   }
   free(namelist);
-
-  // }
   return device_count;
 }

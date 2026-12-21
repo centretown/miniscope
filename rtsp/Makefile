@@ -1,6 +1,6 @@
 OBJS=rtsp.o process.o device.o log.o flags.o loopback.o
 TARGETS=rtsp $(OBJS)
-CFLAGS= -Wall -DLOGLEVEL=1
+CFLAGS= -Wall -Wformat -DLOGLEVEL=1
 # DEVFLAG = -DDEV_DEBUG=1 -ggdb -Og
 CC=gcc
 
@@ -9,7 +9,7 @@ CC=gcc
 all: $(TARGETS)
 
 rtsp: $(OBJS)
-	$(CC) -o rtsp rtsp.o ../device/process.o ../device/device.o ../log/log.o  ../flags/flags.o  -lm
+	$(CC) -o rtsp $(OBJS)  -lm
 
 rtsp.o: rtsp.c
 	$(CC) -c $(CFLAGS) $(DEVFLAG) rtsp.c

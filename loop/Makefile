@@ -9,7 +9,7 @@ $(CC)=gcc
 all: $(TARGETS)
 
 loop: $(OBJS)
-	$(CC) -o loop loop.o ../device/process.o ../device/device.o ../log/log.o  ../flags/flags.o  -lm
+	$(CC) -o loop $(OBJS) -lm
 
 loop.o: loop.c
 	$(CC) -c $(CFLAGS) $(DEVFLAG) loop.c

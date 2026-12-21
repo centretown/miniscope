@@ -11,12 +11,13 @@ void usage(FILE *stream, const char *app_name) {
   flag_print_options(stream);
 }
 
+
 static const char *helpMessage = "Display help and exit.";
 static const char *verboseMessage = "Show detailed messages.";
-bool *flag_help = NULL;
-bool *flag_help_short = NULL;
-bool *flag_verbose = NULL;
-bool *flag_verbose_short = NULL;
+bool *flag_help = false;
+bool *flag_help_short = false;
+bool *flag_verbose = false;
+bool *flag_verbose_short = false;
 char *flag_input = NULL;
 char **flag_loop = NULL;
 

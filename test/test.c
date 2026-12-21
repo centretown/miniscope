@@ -7,6 +7,7 @@
 #include "../device/loopback.h"
 #include "../device/process.h"
 #include "../flags/flags.h"
+#include "../flags/flags_mod.h"
 #include "../log/log.h"
 #include "../vendor/flag.h"
 
@@ -29,35 +30,9 @@ group_flag_spec test_spec[] = {
 };
 static const size_t test_spec_size = sizeof(test_spec) / sizeof(test_spec[0]);
 
-enum : int {
-  MOD_ADD,
-  MOD_DELETE,
-  MOD_DETECT,
-};
-group_flag_spec mod_spec[] = {
-    {.name = "add", .value = false},
-    {.name = "remove", .value = false},
-    {.name = "detect", .value = false},
-};
-static const size_t mod_spec_size = sizeof(mod_spec) / sizeof(mod_spec[0]);
-
-enum : int {
-  DEV_CTL_CAPS,
-  DEV_CTL_LIST,
-  DEV_CTL_ADD,
-  DEV_CTL_DELETE,
-};
-group_flag_spec ctl_spec[] = {
-    {.name = "caps", .value = false},
-    {.name = "list", .value = false},
-    {.name = "add", .value = false},
-    {.name = "remove", .value = false},
-};
-static const size_t ctl_spec_size = sizeof(ctl_spec) / sizeof(ctl_spec[0]);
-
 char **flag_test = NULL;
-char **flag_test_mod = NULL;
-char **flag_test_ctl = NULL;
+// char **flag_test_mod = NULL;
+// char **flag_test_ctl = NULL;
 
 int test_log(int argc, char **argv) {
   print_log(DEV_LOG_INFO, "\n\ntest_log...");
@@ -195,15 +170,70 @@ int test_mod_delete(int argc, char **argv) {
 
 int test_find_devices(int argc, char **argv) {
   print_log(DEV_LOG_INFO, "\ntest_find_devices...");
-  DeviceInfo infos[10] = {0};
-  int status = find_devices_shallow(infos, 10);
-  if (status < 0) {
+  DeviceInfo device_infos[32] = {0};
+  int count = find_devices(device_infos, 32);
+  if (count < 0) {
     print_log(DEV_LOG_FATAL,
-              "test_find_devices.scan_devices_dir failed: "
+              "test_find_devices.find_devices failed: "
               "status=%d",
-              status);
+              count);
     return -1;
   }
+
+  if (count < 0) {
+    print_log(DEV_LOG_WARN, "test_find_devices no devices found=%d", count);
+    return 0;
+  }
+
+  for (int i = 0; i < count; i++) {
+    Device device = {0};
+    device.path = device_infos[i].path;
+    int status = device_open(&device);
+    if (status) {
+      print_log(DEV_LOG_ERROR, "test_find_devices.device_open failed");
+      report_error();
+      continue;
+    }
+
+    DeviceControls device_controls = {0};
+    status = device_get_controls(&device, &device_controls);
+    if (status) {
+      print_log(DEV_LOG_ERROR, "test_find_devices.device_get_controls %d",
+                status);
+      report_error();
+      device_close(&device);
+      continue;
+    }
+
+    status = device_log_controls(&device, &device_controls);
+    if (status) {
+      print_log(DEV_LOG_ERROR, "test_find_devices.device_open failed");
+      report_error();
+      device_close(&device);
+      continue;
+    }
+    DeviceConfig configs[32] = {0};
+    size_t config_count = 0;
+    status = device_list_configs(&device, configs, 32, &config_count);
+    if (status) {
+      print_log(DEV_LOG_ERROR, "test_find_devices.device_list_configs failed");
+      report_error();
+      device_close(&device);
+      continue;
+    }
+
+    if (config_count == 0) {
+      print_log(DEV_LOG_WARN,
+                "test_find_device.device_list_configs no configurations found");
+      continue;
+    }
+
+    for (int config = 0; config < config_count; config++) {
+      log_device_config(&configs[config]);
+    }
+    device_close(&device);
+  }
+
   return 0;
 }
 
@@ -218,26 +248,12 @@ int main(int argc, char **argv) {
                "\t    setup    - test the camera setup procedure\n"
                "\t    all      - test all of the above except flags\n"
                "\teg: --test flags,setup,check_loop,exe)");
-  flag_test_mod =
-      flag_str("-mod", "",
-               "mod (may require sudo): add, remove, detect\n"
-               "\t    add      - load the v4lloopback module\n"
-               "\t    delete   - unload the v4lloopback module\n"
-               "\t    detect   - see if v4lloopback module is loaded\n"
-               "\teg: --mod add,detect)");
-  flag_test_ctl = //
-      flag_str("-ctl", "",
-               "ctl (may require sudo): caps, add, delete, list\n"
-               "\t    list     - list all v4l devices\n"
-               "\t    caps     - set-caps v4lloopback device\n"
-               "\t    delete   - remove a v4lloopback device\n"
-               "\teg: --ctl add,list)");
+  initialiaze_mod_flags();
 
   process_flags(argc, argv);
-
   parse_flag_group(*flag_test, test_spec, test_spec_size);
-  parse_flag_group(*flag_test_mod, mod_spec, mod_spec_size);
-  parse_flag_group(*flag_test_ctl, ctl_spec, ctl_spec_size);
+  parse_flag_group(*flag_mod, mod_spec, mod_spec_size);
+  parse_flag_group(*flag_ctl, ctl_spec, ctl_spec_size);
 
   int status = 0;
   int stop_now = 0;
@@ -324,10 +340,6 @@ int main(int argc, char **argv) {
       break;
     case DEV_CTL_LIST:
       status = test_find_devices(argc, argv);
-      break;
-    case DEV_CTL_ADD:
-      break;
-    case DEV_CTL_DELETE:
       break;
     }
   }
