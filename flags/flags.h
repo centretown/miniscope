@@ -16,4 +16,5 @@ void initialiaze_flags();
 void usage(FILE *stream, const char *app_name);
 void process_flags(int argc, char **argv);
 void print_flags();
-void parse_flag_group(const char *flags, group_flag_spec specs[], const size_t size);
+void parse_flag_group(const char *flags, group_flag_spec specs[],
+                      const size_t size);

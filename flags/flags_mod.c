@@ -10,24 +10,27 @@ group_flag_spec mod_spec[] = {
 const size_t mod_spec_size = sizeof(mod_spec) / sizeof(mod_spec[0]);
 
 char **flag_mod = NULL;
-char **flag_ctl = NULL;
+char **flag_cam = NULL;
 
-group_flag_spec ctl_spec[] = {
+group_flag_spec cam_spec[] = {
     {.name = "list", .value = false},
-    {.name = "caps", .value = false},
+    {.name = "activate", .value = false},
 };
-const size_t ctl_spec_size = sizeof(ctl_spec) / sizeof(ctl_spec[0]);
+const size_t cam_spec_size = sizeof(cam_spec) / sizeof(cam_spec[0]);
 
 void initialiaze_mod_flags() {
-  flag_mod = flag_str("-mod", "",
-                      "mod: (may require sudo): add, remove, detect\n"
-                      "\t    add      - load the v4lloopback module\n"
-                      "\t    delete   - unload the v4lloopback module\n"
-                      "\t    detect   - see if v4lloopback module is loaded\n"
-                      "\teg: --mod add,detect");
-  flag_ctl = flag_str("-ctl", "",
-                           "ctl: (may require sudo): list, caps\n"
-                           "\t    list     - list all v4l devices\n"
-                           "\t    caps     - set-caps v4lloopback device\n"
-                           "\teg: --ctl caps,list");
+  flag_mod =
+      flag_str("-mod", "detect",
+               "mod:  add, remove, detect\n"
+               "\t    add      - Load the virtual camera module (requires sudo).\n"
+               "\t    delete   - Unload the virtual camera module (requires sudo).\n"
+               "\t    detect   - Check to see if virtual camera module is loaded.\n"
+               "\teg: --mod add,detect");
+  flag_cam = flag_str("-cam", "list",
+                      "cam:  list, activate\n"
+                      "\t    list     - List all real and virtual cameras.\n"
+                      "\t    activate - Activate all virtual cameras (requires sudo).\n"
+                      "\t               NOTE: When --virtual camera is specified\n"
+                      "\t               only that camera will be activated.\n"
+                      "\teg: --cam activate,list");
 }

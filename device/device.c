@@ -42,11 +42,16 @@ const struct v4l2_fract common_intervals[] = {
 const size_t common_interval_count =
     sizeof(common_intervals) / sizeof(common_intervals[0]);
 
-int device_get_controls(Device *device, DeviceControls *device_controls) {
-  return fd_get_controls(device->fd, device_controls);
+int device_get_controls(Device *device, control_list *device_controls) {
+  int status = fd_get_controls(device->fd, device_controls);
+  if (status) {
+      return status;
+  }
+
+  return 0;
 }
 
-int fd_get_controls(int fd, DeviceControls *device_controls) {
+int fd_get_controls(int fd, control_list *device_controls) {
   struct v4l2_queryctrl queryctrl = {0};
   device_controls->capacity = DEVICE_MAX_CONTROLS;
   device_controls->size = 0;
@@ -103,11 +108,11 @@ void log_device_info(DeviceInfo *info) {
             info->driver_version[1], info->driver_version[2]);
 }
 
-int device_log_controls(Device *device, DeviceControls *device_controls) {
+int device_log_controls(Device *device, control_list *device_controls) {
   return fd_log_controls(device->fd, device_controls);
 }
 
-int fd_log_controls(int fd, DeviceControls *device_controls) {
+int fd_log_controls(int fd, control_list *device_controls) {
   for (int i = 0; i < device_controls->size; i++) {
     struct v4l2_queryctrl *query_ctrl = &device_controls->controls[i];
     struct v4l2_control ctrl = {.id = query_ctrl->id, .value = -1};
@@ -115,12 +120,12 @@ int fd_log_controls(int fd, DeviceControls *device_controls) {
     if (status) {
 #ifdef DEV_DEBUG
       report_error();
-      print_log(DEV_LOG_INFO, "\tcurrent value is unknown");
+      print_log(DEV_LOG_INFO, "current value is unknown");
 #endif
     }
     print_log(
         DEV_LOG_INFO,
-        "\t%s id=%d value=%d, minimum=%d, maximum=%d, step=%d, default=%d",
+        "%s id=%d value=%d, minimum=%d, maximum=%d, step=%d, default=%d",
         query_ctrl->name, query_ctrl->id, ctrl.value, query_ctrl->minimum,
         query_ctrl->maximum, query_ctrl->step, query_ctrl->default_value);
   }
@@ -797,7 +802,7 @@ int device_capture_jpeg(Device *device, unsigned char **data, size_t *length) {
   return 0;
 }
 
-int device_capture_image(Device *device, DeviceImage *device_image) {
+int device_capture_image(Device *device, byte_image *device_image) {
   DeviceBuffer buffer;
   int status = -1;
   status = device_capture(device, &buffer);
@@ -847,6 +852,6 @@ int device_capture_image(Device *device, DeviceImage *device_image) {
   return 0;
 }
 
-int device_image_invalid(DeviceImage *device_image) {
+int device_image_invalid(byte_image *device_image) {
   return (device_image->bytes == NULL || device_image->channels != 3);
 }

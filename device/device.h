@@ -23,7 +23,25 @@ typedef struct {
   struct v4l2_queryctrl controls[DEVICE_MAX_CONTROLS];
   size_t capacity;
   size_t size;
+} control_list;
+
+typedef struct {
+  size_t size;
+  struct v4l2_queryctrl *controls;
 } DeviceControls;
+
+typedef struct {
+  uint32_t width;
+  uint32_t height;
+  uint32_t pixel_format;
+  struct v4l2_fract fps;
+} DeviceConfig;
+
+typedef struct {
+  unsigned char *bytes;
+  int width, height, channels;
+  unsigned char *old_bytes;
+} byte_image;
 
 typedef struct {
   const char *path;
@@ -38,6 +56,10 @@ typedef struct {
   size_t buffer_count;
   size_t capture_count;
   uint32_t buffer_index;
+  size_t control_count;
+  DeviceControls *controls;
+  size_t config_count;
+  DeviceConfig *configs;
 } Device;
 
 typedef struct {
@@ -46,19 +68,6 @@ typedef struct {
   int position;
   uint32_t sequence;
 } DeviceBuffer;
-
-typedef struct {
-  uint32_t width;
-  uint32_t height;
-  uint32_t pixel_format;
-  struct v4l2_fract fps;
-} DeviceConfig;
-
-typedef struct {
-  unsigned char *bytes;
-  int width, height, channels;
-  unsigned char *old_bytes;
-} DeviceImage;
 
 #define PIPE_LINE_READ 0
 #define PIPE_LINE_WRITE 1
@@ -86,10 +95,10 @@ int device_open(Device *device);
 void device_close(Device *device);
 int device_turn_on(Device *device);
 void device_turn_off(Device *device);
-int device_get_controls(Device *device, DeviceControls *device_controls);
-int fd_get_controls(int fd, DeviceControls *device_controls);
-void init_controls(DeviceControls *controls);
-int fd_get_controls(int fd, DeviceControls *controls);
+int device_get_controls(Device *device, control_list *device_controls);
+int fd_get_controls(int fd, control_list *device_controls);
+void init_controls(control_list *controls);
+int fd_get_controls(int fd, control_list *controls);
 int device_list_configs(Device *device, DeviceConfig config[],
                         size_t config_count, size_t *pconfig_count);
 int fd_list_configs(int fd, DeviceConfig config[], size_t config_max,
@@ -105,16 +114,16 @@ int device_buffer_read(DeviceBuffer *buffer, unsigned char *destination,
 size_t device_buffer_write(DeviceBuffer *buffer, int fd);
 
 int device_capture(Device *device, DeviceBuffer *buffer);
-int device_capture_image(Device *device, DeviceImage *device_image);
-int device_image_invalid(DeviceImage *device_image);
+int device_capture_image(Device *device, byte_image *device_image);
+int device_image_invalid(byte_image *device_image);
 int device_capture_jpeg(Device *device, unsigned char **data, size_t *length);
 
 int device_run(Device *device);
 // size_t loopback_write(int fd, DeviceBuffer *buffer);
 int device_info(Device *device, DeviceInfo *info);
 int fd_info(int fd, DeviceInfo *info);
-int device_log_controls(Device *device, DeviceControls *device_controls);
-int fd_log_controls(int fd, DeviceControls *device_controls);
+int device_log_controls(Device *device, control_list *device_controls);
+int fd_log_controls(int fd, control_list *device_controls);
 void log_device_info(DeviceInfo *info);
 void log_device_config(DeviceConfig *config);
 

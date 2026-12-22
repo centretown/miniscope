@@ -1,19 +1,28 @@
 #include "flags.h"
+#include "../allocator/allocator.h"
+
+#include <stdio.h>
+#include <string.h>
 
 #define FLAG_IMPLEMENTATION
 #include "../vendor/flag.h"
 
+static const char *USAGE_MESSAGE =
+    "\tcamera: Specify the camera to read from. (default path: /dev/video0)\n"
+    "\t        The camera and virtual camera can be specified by path or "
+    "number.\n"
+    "\t        The number 2 is equivalent to the path /dev/video2.\n";
+
 void usage(FILE *stream, const char *app_name) {
-  fprintf(stream, "Usage: %s [OPTIONS] [--] [ARGS] input_path\n", app_name);
-  fprintf(stream,
-          "\tinput_path: the camera device path (default: /dev/video0)\n");
+  fprintf(stream, "Usage: %s [OPTIONS] [--] [ARGS] camera\n", app_name);
+  fprintf(stream, "%s", USAGE_MESSAGE);
   fprintf(stream, "OPTIONS:\n");
   flag_print_options(stream);
 }
 
-
 static const char *helpMessage = "Display help and exit.";
 static const char *verboseMessage = "Show detailed messages.";
+static const char *virtualMessage = "Specify virtual camera to write to.";
 bool *flag_help = false;
 bool *flag_help_short = false;
 bool *flag_verbose = false;
@@ -24,12 +33,32 @@ char **flag_loop = NULL;
 static int is_initialized = 0;
 
 void initialiaze_flags() {
-  flag_help_short = flag_bool("h", false, helpMessage);
   flag_help = flag_bool("-help", false, helpMessage);
-  flag_verbose = flag_bool("v", false, verboseMessage);
-  flag_verbose_short = flag_bool("-verbose", false, verboseMessage);
-  flag_loop = flag_str("-loop", "/dev/video4", "Loopback camera device path");
+  flag_help_short = flag_bool("h", false, helpMessage);
+  flag_verbose = flag_bool("-verbose", false, verboseMessage);
+  flag_verbose_short = flag_bool("v", false, verboseMessage);
+  flag_loop = flag_str("-virtual", "/dev/video4", virtualMessage);
   is_initialized = 1;
+}
+
+char *expand_path(char *path) {
+  assert(path);
+  if (path[0] == '/') {
+    return path;
+  }
+
+  char *endptr;
+  long num = strtol(path, &endptr, 10);
+  if (endptr == path || *endptr != '\0') {
+    return path;
+  }
+
+  char expanded_cameras[32] = {0};
+  snprintf(expanded_cameras, sizeof(expanded_cameras), "/dev/video%ld", num);
+  size_t length = strlen(expanded_cameras);
+  char *name = memory_alloc(length);
+  strncpy(name, expanded_cameras, length);
+  return name;
 }
 
 void process_flags(int argc, char **argv) {
@@ -46,12 +75,16 @@ void process_flags(int argc, char **argv) {
 
   argc = flag_rest_argc();
   argv = flag_rest_argv();
+
   char *flag_c_name(void *c, void *val);
+
   if (argc > 0) {
-    flag_input = argv[0];
+    flag_input = expand_path(argv[0]);
   } else {
     flag_input = "/dev/video0";
   }
+
+  *flag_loop = expand_path(*flag_loop);
 
   *flag_help = *flag_help || *flag_help_short;
   if (*flag_help) {

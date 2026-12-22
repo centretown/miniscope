@@ -11,12 +11,12 @@ extern const size_t mod_spec_size;
 extern char **flag_mod;
 
 enum : int {
-  DEV_CTL_LIST,
-  DEV_CTL_CAPS,
+  CAMERA_LIST,
+  CAMERA_SETUP,
 };
 
-extern group_flag_spec ctl_spec[];
-extern const size_t ctl_spec_size;
-extern char **flag_ctl;
+extern group_flag_spec cam_spec[];
+extern const size_t cam_spec_size;
+extern char **flag_cam;
 
 void initialiaze_mod_flags();

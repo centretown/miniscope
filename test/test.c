@@ -1,15 +1,16 @@
-#include <fcntl.h>
-#include <signal.h>
-#include <stdio.h>
-#include <string.h>
-#include <time.h>
-
+#include "../allocator/allocator.h"
 #include "../device/loopback.h"
 #include "../device/process.h"
 #include "../flags/flags.h"
 #include "../flags/flags_mod.h"
 #include "../log/log.h"
 #include "../vendor/flag.h"
+
+#include <fcntl.h>
+#include <signal.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
 
 #define STB_IMAGE_IMPLEMENTATION
 #include "../vendor/stb_image.h"
@@ -66,10 +67,13 @@ int test_flags(int argc, char **argv) {
     print_log(DEV_LOG_INFO, "mod flag:value  %s:%s", mod_spec[i].name,
               mod_spec[i].value ? "true" : "false");
   }
-  for (int i = 0; i < ctl_spec_size; i++) {
-    print_log(DEV_LOG_INFO, "ctl flag:value %s:%s", ctl_spec[i].name,
-              ctl_spec[i].value ? "true" : "false");
+  for (int i = 0; i < cam_spec_size; i++) {
+    print_log(DEV_LOG_INFO, "ctl flag:value %s:%s", cam_spec[i].name,
+              cam_spec[i].value ? "true" : "false");
   }
+
+  print_log(DEV_LOG_INFO, "input flag:value   =%s", flag_input);
+  print_log(DEV_LOG_INFO, "virtual flag:value =%s", *flag_loop);
   return 0;
 }
 
@@ -104,6 +108,7 @@ int test_exe(int argc, char **argv) {
   }
   return 0;
 }
+
 int test_ctl_caps(int argc, char **argv) {
   print_log(DEV_LOG_INFO, "\n\ntest_ctl_caps...");
   int loaded = is_v4l_loopback_module_loaded();
@@ -195,7 +200,7 @@ int test_find_devices(int argc, char **argv) {
       continue;
     }
 
-    DeviceControls device_controls = {0};
+    control_list device_controls = {0};
     status = device_get_controls(&device, &device_controls);
     if (status) {
       print_log(DEV_LOG_ERROR, "test_find_devices.device_get_controls %d",
@@ -212,6 +217,7 @@ int test_find_devices(int argc, char **argv) {
       device_close(&device);
       continue;
     }
+
     DeviceConfig configs[32] = {0};
     size_t config_count = 0;
     status = device_list_configs(&device, configs, 32, &config_count);
@@ -237,7 +243,7 @@ int test_find_devices(int argc, char **argv) {
   return 0;
 }
 
-int main(int argc, char **argv) {
+int process(int argc, char **argv) {
   initialiaze_flags();
   flag_test =
       flag_str("-test", "",
@@ -253,7 +259,7 @@ int main(int argc, char **argv) {
   process_flags(argc, argv);
   parse_flag_group(*flag_test, test_spec, test_spec_size);
   parse_flag_group(*flag_mod, mod_spec, mod_spec_size);
-  parse_flag_group(*flag_ctl, ctl_spec, ctl_spec_size);
+  parse_flag_group(*flag_cam, cam_spec, cam_spec_size);
 
   int status = 0;
   int stop_now = 0;
@@ -330,15 +336,15 @@ int main(int argc, char **argv) {
     }
   }
 
-  for (int i = 0; !stop_now && i < ctl_spec_size; i++) {
-    if (!ctl_spec[i].value) {
+  for (int i = 0; !stop_now && i < cam_spec_size; i++) {
+    if (!cam_spec[i].value) {
       continue;
     }
     switch (i) {
-    case DEV_CTL_CAPS:
+    case CAMERA_SETUP:
       status = test_ctl_caps(argc, argv);
       break;
-    case DEV_CTL_LIST:
+    case CAMERA_LIST:
       status = test_find_devices(argc, argv);
       break;
     }
@@ -351,5 +357,11 @@ int main(int argc, char **argv) {
     }
   }
   print_log(DEV_LOG_INFO, "all tests passed");
+  return status;
+}
+
+int main(int argc, char **argv) {
+  int status = process(argc, argv);
+  memory_free();
   return status;
 }

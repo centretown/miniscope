@@ -1,7 +1,7 @@
-OBJS=config.o process.o device.o log.o flags.o loopback.o flags_mod.o
+OBJS=config.o process.o device.o log.o flags.o loopback.o flags_mod.o messages.o allocator.o
 TARGETS=config $(OBJS)
 CFLAGS= -Wall -Wformat -DLOGLEVEL=1
-DEVFLAG = -DDEV_DEBUG=1 -ggdb -Og
+# DEVFLAG = -DDEV_DEBUG=1 -ggdb -Og
 CC=gcc
 
 .PHONY: all clean
@@ -11,8 +11,14 @@ all: $(TARGETS)
 config: $(OBJS)
 	$(CC) -o config $(OBJS) -lm
 
-config.o: config.c
-	$(CC) -c $(CFLAGS) $(DEVFLAG) config.c
+config.o: config.c config.h
+	$(CC) -c $(CFLAGS) $(DEVFLAG) config.c -o config.o
+
+messages.o: ../messages/messages.c ../messages/messages.h
+	$(CC) -c $(CFLAGS) $(DEVFLAG) ../messages/messages.c -o messages.o
+
+allocator.o: ../allocator/allocator.c ../allocator/allocator.h
+	$(CC) -c $(CFLAGS) $(DEVFLAG) ../allocator/allocator.c -o allocator.o
 
 device.o: ../device/device.c ../device/device.h
 	$(CC) -c $(CFLAGS)  $(DEVFLAG) ../device/device.c -o device.o

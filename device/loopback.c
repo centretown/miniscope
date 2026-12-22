@@ -134,7 +134,7 @@ int v4l_loopback_device_set_caps(const char *device_path) {
   vid_format.fmt.pix.width = 1280;
   vid_format.fmt.pix.height = 720;
   char fourcc_buf[5] = "MJPG";
-  unsigned int fourcc = to_fourcc(fourcc_buf, sizeof(fourcc_buf));
+  unsigned int fourcc = to_fourcc(fourcc_buf);
   vid_format.fmt.pix.pixelformat = fourcc;
   status = ioctl(fd, VIDIOC_S_FMT, &vid_format);
   if (status == -1) {
@@ -142,7 +142,7 @@ int v4l_loopback_device_set_caps(const char *device_path) {
     goto done;
   }
 
-  DeviceControls device_controls;
+  control_list device_controls;
   status = fd_get_controls(fd, &device_controls);
   if (status == -1) {
     goto done;
