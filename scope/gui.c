@@ -107,7 +107,7 @@ int run_gui(Device *device) {
   return 0;
 }
 
-static DeviceImage device_image = {0};
+static byte_image device_image = {0};
 
 void free_device_image() {
   if (device_image.bytes && device_image.bytes != device_image.old_bytes) {

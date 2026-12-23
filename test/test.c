@@ -7,7 +7,6 @@
 #include "../vendor/flag.h"
 
 #include <fcntl.h>
-#include <signal.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -73,14 +72,14 @@ int test_flags(int argc, char **argv) {
   }
 
   print_log(DEV_LOG_INFO, "input flag:value   =%s", flag_input);
-  print_log(DEV_LOG_INFO, "virtual flag:value =%s", *flag_loop);
+  print_log(DEV_LOG_INFO, "virtual flag:value =%s", *flag_virtual);
   return 0;
 }
 
 int test_device_setup(int argc, char **argv) {
   print_log(DEV_LOG_INFO, "\n\ntest_device_setup...");
   Device device;
-  int status = setup_device(&device, flag_input, *flag_loop);
+  int status = setup_device(&device, flag_input, *flag_virtual);
   if (status) {
     print_flags();
     print_log(DEV_LOG_FATAL, "setup_device failed: status=%d", status);
@@ -125,7 +124,7 @@ int test_ctl_caps(int argc, char **argv) {
     }
   }
 
-  int status = v4l_loopback_device_set_caps(*flag_loop);
+  int status = v4l_loopback_device_set_caps(*flag_virtual);
   if (status) {
     print_log(DEV_LOG_FATAL,
               "test_ctl_caps.v4l_loopback_device_set_caps failed: "
@@ -362,6 +361,6 @@ int process(int argc, char **argv) {
 
 int main(int argc, char **argv) {
   int status = process(argc, argv);
-  memory_free();
+  mem_free();
   return status;
 }

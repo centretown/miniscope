@@ -20,13 +20,13 @@ const size_t cam_spec_size = sizeof(cam_spec) / sizeof(cam_spec[0]);
 
 void initialiaze_mod_flags() {
   flag_mod =
-      flag_str("-mod", "detect",
+      flag_str("-mod", "",
                "mod:  add, remove, detect\n"
                "\t    add      - Load the virtual camera module (requires sudo).\n"
-               "\t    delete   - Unload the virtual camera module (requires sudo).\n"
+               "\t    remove   - Unload the virtual camera module (requires sudo).\n"
                "\t    detect   - Check to see if virtual camera module is loaded.\n"
                "\teg: --mod add,detect");
-  flag_cam = flag_str("-cam", "list",
+  flag_cam = flag_str("-cam", "",
                       "cam:  list, activate\n"
                       "\t    list     - List all real and virtual cameras.\n"
                       "\t    activate - Activate all virtual cameras (requires sudo).\n"

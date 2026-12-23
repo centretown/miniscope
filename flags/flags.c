@@ -9,9 +9,8 @@
 
 static const char *USAGE_MESSAGE =
     "\tcamera: Specify the camera to read from. (default path: /dev/video0)\n"
-    "\t        The camera and virtual camera can be specified by path or "
-    "number.\n"
-    "\t        The number 2 is equivalent to the path /dev/video2.\n";
+    "\t        The camera virtual or real may be specified by path or number.\n"
+    "\t        2 and /dev/video2 are equivalent.\n";
 
 void usage(FILE *stream, const char *app_name) {
   fprintf(stream, "Usage: %s [OPTIONS] [--] [ARGS] camera\n", app_name);
@@ -28,7 +27,7 @@ bool *flag_help_short = false;
 bool *flag_verbose = false;
 bool *flag_verbose_short = false;
 char *flag_input = NULL;
-char **flag_loop = NULL;
+char **flag_virtual = NULL;
 
 static int is_initialized = 0;
 
@@ -37,7 +36,7 @@ void initialiaze_flags() {
   flag_help_short = flag_bool("h", false, helpMessage);
   flag_verbose = flag_bool("-verbose", false, verboseMessage);
   flag_verbose_short = flag_bool("v", false, verboseMessage);
-  flag_loop = flag_str("-virtual", "/dev/video4", virtualMessage);
+  flag_virtual = flag_str("-virtual", "", virtualMessage);
   is_initialized = 1;
 }
 
@@ -47,16 +46,14 @@ char *expand_path(char *path) {
     return path;
   }
 
-  char *endptr;
+  char *endptr = NULL;
   long num = strtol(path, &endptr, 10);
   if (endptr == path || *endptr != '\0') {
     return path;
   }
 
-  char expanded_cameras[32] = {0};
-  snprintf(expanded_cameras, sizeof(expanded_cameras), "/dev/video%ld", num);
-  char *name = memory_alloc(40);
-  strncpy(name, expanded_cameras, 40);
+  char *name = make_mem(32);
+  snprintf(name, 31, "/dev/video%ld", num);
   return name;
 }
 
@@ -83,7 +80,7 @@ void process_flags(int argc, char **argv) {
     flag_input = "/dev/video0";
   }
 
-  *flag_loop = expand_path(*flag_loop);
+  *flag_virtual = expand_path(*flag_virtual);
 
   *flag_help = *flag_help || *flag_help_short;
   if (*flag_help) {
@@ -97,7 +94,7 @@ void process_flags(int argc, char **argv) {
 void print_flags() {
   int width = 10;
   printf("%-*s => %s\n", width + 1, "input path", flag_input);
-  printf("-%-*s => %s\n", width, flag_name(flag_loop), *flag_loop);
+  printf("-%-*s => %s\n", width, flag_name(flag_virtual), *flag_virtual);
   printf("-%-*s => %b\n", width, flag_name(flag_verbose), *flag_verbose);
   // printf("-%-*s => %s\n", width, flag_name(flag_host), *flag_host);
   // printf("-%-*s => %s\n", width, flag_name(flag_port), *flag_port);

@@ -1,4 +1,4 @@
-#include "config.h"
+#include "setup.h"
 #include "../allocator/allocator.h"
 #include "../flags/flags.h"
 #include "../flags/flags_mod.h"
@@ -19,16 +19,16 @@ int process(int argc, char **argv);
 
 int main(int argc, char **argv) {
   int status = process(argc, argv);
-  memory_free();
+  mem_free();
   return status;
 }
 
 int process(int argc, char **argv) {
   initialiaze_flags();
   initialiaze_mod_flags();
+  process_flags(argc, argv);
   parse_flag_group(*flag_mod, mod_spec, mod_spec_size);
   parse_flag_group(*flag_cam, cam_spec, cam_spec_size);
-  process_flags(argc, argv);
 
   int status = 0;
   int stop_now = 0;
@@ -68,7 +68,7 @@ int process(int argc, char **argv) {
     }
     switch (i) {
     case CAMERA_SETUP:
-      status = config_ctl_caps();
+      status = config_cam_activate();
       break;
     case CAMERA_LIST:
       status = config_list_devices();
@@ -79,37 +79,93 @@ int process(int argc, char **argv) {
   return 0;
 }
 
-int config_mod_add() { return 0; }
-int config_mod_delete() { return 0; }
-
-int config_mod_detect() {
+void print_loaded_message() {
   int loaded = is_v4l_loopback_module_loaded();
-  print_log(DEV_LOG_INFO, "test_mod_detect.is_v4l_loopback_module_loaded=%s",
-            (loaded) ? "true" : "false");
+  const char *answer = (loaded) ? "" : "not ";
+  printf("The virtual camera module has %sbeen detected.\n", answer);
+}
+
+int config_mod_add() {
+  int loaded = is_v4l_loopback_module_loaded();
+  if (getuid()) {
+    printf("%s\n", ADMIN_REQUIRED);
+    if (loaded) {
+      print_loaded_message();
+    }
+    return 1;
+  }
+
+  if (loaded) {
+    print_loaded_message();
+    return 1;
+  }
+
+  int status = load_v4l_loopback_module();
+  if (status) {
+    printf("Unable to load virtual camera module. Has v4l2loopback been "
+           "installed?\n\n");
+    printf("To install enter.\n");
+    printf("sudo apt install v4l2loopback-dkms v4l2loopback-utils\n");
+    return 1;
+  }
+
+  printf("The virtual camera module has been added.\n");
   return 0;
 }
 
-int config_ctl_caps() {
+int config_mod_delete() {
   int loaded = is_v4l_loopback_module_loaded();
-  if (!loaded && getuid()) {
-    print_log(DEV_LOG_WARN, "%s", ADMIN_REQUIRED);
-    return 0;
+  if (getuid()) {
+    printf("%s\n", ADMIN_REQUIRED);
+    if (!loaded) {
+      print_loaded_message();
+    }
+    return 1;
+  }
+
+  if (!loaded) {
+    print_loaded_message();
+    return 1;
+  }
+
+  int status = remove_v4l_loopback_module();
+  if (status) {
+    printf("Unable to remove virtual camera module.");
+    return 1;
+  }
+
+  printf("The virtual camera module has been removed.\n");
+  return 0;
+}
+
+int config_mod_detect() {
+  print_loaded_message();
+  return 0;
+}
+
+int config_cam_activate() {
+
+  int loaded = is_v4l_loopback_module_loaded();
+  if (getuid()) {
+    printf("%s\n", ADMIN_REQUIRED);
+    return 1;
   }
 
   if (!loaded) {
     int status = load_v4l_loopback_module();
     if (status) {
-      print_log(DEV_LOG_FATAL, "%s", MODULE_FAILED, status);
-      return -1;
+      printf("Unable to load virtual camera module. Has v4l2loopback been "
+             "installed?\n\n");
+      printf("To install enter.\n");
+      printf("sudo apt install v4l2loopback-dkms v4l2loopback-utils\n");
+      return 1;
     }
+    print_loaded_message();
   }
 
-  int status = v4l_loopback_device_set_caps(*flag_loop);
+  int status = v4l_loopback_device_set_caps(*flag_virtual);
   if (status) {
-    print_log(DEV_LOG_FATAL,
-              "test_ctl_caps.v4l_loopback_device_set_caps failed: "
-              "status=%d",
-              status);
+    printf("Failed to activate virtual cameras\n");
     return -1;
   }
 

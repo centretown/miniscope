@@ -2,15 +2,42 @@
 
 A minimal microscope/camera application. WARNING! This code is under contruction/experimental and being developed by a senior citizen whose faculties are in question.
 
-## device
+## building
+##### Note: for Debian distros
+```
+sudo apt install v4l2loopback-dkms v4l2loopback-utils
+```
+```
+make
+```
 
-A minimal and somewhat forgiving shared Video for Linux implementation. Inspired by the fact that I couldn't use my $100 microscope when it failed to open with most applications including ffmpeg and vlc. The one exception was OBS. The aforementioned applications are cornerstone. [reference](https://www.kernel.org/doc/html/latest/userspace-api/media/v4l/v4l2.html)
+## installing
+TODO
+```
+make install
+```
+
+## setup
+##### runnable - configuration utility
+
+Configure virtual cameras.
+```
+cd setup
+./setup --help
+```
+
+## device
+##### library - libminiscope
+
+A minimal and somewhat forgiving shared Video for Linux implementation. Inspired by the fact that I couldn't use my $100 microscope when it failed to open with most applications including ffmpeg and vlc. The one exception was OBS. The aforementioned applications are cornerstone. The v4l linux kernel documentation can be found [here](https://www.kernel.org/doc/html/latest/userspace-api/media/v4l/v4l2.html).
 
 ## flags
+##### library - libminiscope
 
 A shared command line argument parsing tool thanks to [tsoding's flag.h](https://github.com/tsoding/flag.h) implementation inspired by go's flags library. Tsoding's videos on twitch and youtube are a must for any aspiring developer (including me).
 
 ## loop
+##### runnable - virtual camera writer
 
 ##### Note: for Debian distros
 ```
@@ -26,8 +53,9 @@ make
 ```
 
 ## rtsp
+##### runnable - rtsp camera streamer
 
-A runnable and minimal application reads a physical or virtual microscope/camera and forwards an h264 stream to an rtsp server. This is achieved by spawning an ffmpeg process with libx264 enabled. Stole a bit of code from [tsoding's musializer](https://github.com/tsoding/musializer). Thanks. I can use this application to forward streams to my [mediamtx](https://github.com/bluenviron/mediamtx) server.
+A runnable and minimal application reads a physical or virtual microscope/camera and forwards an h264 stream to an rtsp server. This is achieved by spawning an ffmpeg process with libx264 enabled. I can use this application to forward streams to my [mediamtx](https://github.com/bluenviron/mediamtx) server.
 
 ```
 cd rtsp
@@ -36,6 +64,7 @@ make
 ```
 
 ## scope
+##### runnable - graphical user interface
 
 A runnable gui application. To view and control a physical or virtual microscope/camera. With help from [raylib](https://github.com/raysan5/raylib), [raygui](https://github.com/raysan5/raygui) and [stb](https://github.com/nothings/stb).
 
@@ -55,6 +84,7 @@ make
 ```
 
 ## log
+##### library - libminiscope
 
 A shared logging mechanism.
 
@@ -67,3 +97,13 @@ cd test
 make
 ./test --help
 ```
+
+## messages
+##### library - libminiscope
+
+Shared text messages. 
+
+## allocator
+##### library - libminiscope
+
+Shared arena allocator thanks to [tsoding's](https://github.com/tsoding/arena) header only library.
