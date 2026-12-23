@@ -1,4 +1,4 @@
-OBJS=loop.o process.o device.o log.o flags.o loopback.o
+OBJS=loop.o process.o device.o log.o flags.o loopback.o allocator.o
 TARGETS=loop $(OBJS)
 CFLAGS= -Wall -DLOGLEVEL=1
 $(CC)=gcc
@@ -13,6 +13,9 @@ loop: $(OBJS)
 
 loop.o: loop.c
 	$(CC) -c $(CFLAGS) $(DEVFLAG) loop.c
+
+allocator.o: ../allocator/allocator.c ../allocator/allocator.h
+	$(CC) -c $(CFLAGS) $(DEVFLAG) ../allocator/allocator.c -o allocator.o
 
 device.o: ../device/device.c ../device/device.h
 	$(CC) -c $(CFLAGS)  $(DEVFLAG) ../device/device.c -o device.o

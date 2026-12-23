@@ -1,4 +1,4 @@
-OBJS=rtsp.o process.o device.o log.o flags.o loopback.o
+OBJS=rtsp.o process.o device.o log.o flags.o loopback.o allocator.o
 TARGETS=rtsp $(OBJS)
 CFLAGS= -Wall -Wformat -DLOGLEVEL=1
 # DEVFLAG = -DDEV_DEBUG=1 -ggdb -Og
@@ -13,6 +13,9 @@ rtsp: $(OBJS)
 
 rtsp.o: rtsp.c
 	$(CC) -c $(CFLAGS) $(DEVFLAG) rtsp.c
+
+allocator.o: ../allocator/allocator.c ../allocator/allocator.h
+	$(CC) -c $(CFLAGS) $(DEVFLAG) ../allocator/allocator.c -o allocator.o
 
 device.o: ../device/device.c ../device/device.h
 	$(CC) -c $(CFLAGS)  $(DEVFLAG) ../device/device.c -o device.o

@@ -537,7 +537,7 @@ CURRENT_MAKEFILE = $(lastword $(MAKEFILE_LIST))
 # Define source code object files required
 #------------------------------------------------------------------------------------------------
 #EXAMPLES_LIST_START
-OBJS = scope.o gui.o update.o process.o loopback.o device.o log.o flags.o
+OBJS = scope.o gui.o update.o process.o loopback.o device.o log.o flags.o allocator.o
 # DEVFLAG = -DDEV_DEBUG=1 -ggdb -Og
 
 # Define processes to execute
@@ -556,6 +556,9 @@ gui.o: gui.c gui.h
 
 update.o: update.c update.h
 	$(CC) -c  $(CFLAGS) $(DEVFLAG) $(INCLUDE_PATHS) update.c
+
+allocator.o: ../allocator/allocator.c ../allocator/allocator.h
+	$(CC) -c $(CFLAGS) $(DEVFLAG) ../allocator/allocator.c -o allocator.o
 
 device.o: ../device/device.c ../device/device.h
 	$(CC) -c $(CFLAGS)  $(DEVFLAG) ../device/device.c -o device.o

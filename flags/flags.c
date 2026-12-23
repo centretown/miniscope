@@ -55,9 +55,8 @@ char *expand_path(char *path) {
 
   char expanded_cameras[32] = {0};
   snprintf(expanded_cameras, sizeof(expanded_cameras), "/dev/video%ld", num);
-  size_t length = strlen(expanded_cameras);
-  char *name = memory_alloc(length);
-  strncpy(name, expanded_cameras, length);
+  char *name = memory_alloc(40);
+  strncpy(name, expanded_cameras, 40);
   return name;
 }
 
