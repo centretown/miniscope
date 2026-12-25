@@ -91,14 +91,16 @@ extern const size_t common_size_count;
 extern const struct v4l2_fract common_intervals[];
 extern const size_t common_interval_count;
 
+extern const char *loop_back_driver_name;
+extern const char *uvc_driver_name;
+
 int device_open(Device *device);
 void device_close(Device *device);
 int device_turn_on(Device *device);
 void device_turn_off(Device *device);
+
 int device_get_controls(Device *device, control_list *device_controls);
 int fd_get_controls(int fd, control_list *device_controls);
-void init_controls(control_list *controls);
-int fd_get_controls(int fd, control_list *controls);
 int device_list_configs(Device *device, DeviceConfig config[],
                         size_t config_count, size_t *pconfig_count);
 int fd_list_configs(int fd, DeviceConfig config[], size_t config_max,
@@ -121,12 +123,13 @@ int device_capture_jpeg(Device *device, unsigned char **data, size_t *length);
 int device_run(Device *device);
 // size_t loopback_write(int fd, DeviceBuffer *buffer);
 int device_info(Device *device, DeviceInfo *info);
+int path_info(const char *pathname, DeviceInfo *info);
 int fd_info(int fd, DeviceInfo *info);
+
 int device_log_controls(Device *device, control_list *device_controls);
 int fd_log_controls(int fd, control_list *device_controls);
 void log_device_info(DeviceInfo *info);
 void log_device_config(DeviceConfig *config);
 
 uint32_t to_fourcc(char fourcc_buf[5]);
-// void from_fourcc(uint32_t fourcc, char *fourcc_buf, size_t bufsize);
 void from_fourcc(uint32_t fourcc, char fourcc_buf[5]);

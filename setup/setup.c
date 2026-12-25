@@ -5,6 +5,7 @@
 #include "../log/log.h"
 #include "../messages/messages.h"
 #include "../vendor/flag.h"
+#include <string.h>
 #include <unistd.h>
 
 #define STB_IMAGE_IMPLEMENTATION
@@ -79,10 +80,9 @@ int process(int argc, char **argv) {
   return 0;
 }
 
-void print_loaded_message() {
-  int loaded = is_v4l_loopback_module_loaded();
-  const char *answer = (loaded) ? "" : "not ";
-  printf("The virtual camera module has %sbeen detected.\n", answer);
+void print_module_detected_message(int loaded) {
+  printf("The virtual camera module has %sbeen detected.\n",
+         (loaded) ? "" : "not ");
 }
 
 int config_mod_add() {
@@ -90,13 +90,13 @@ int config_mod_add() {
   if (getuid()) {
     printf("%s\n", ADMIN_REQUIRED);
     if (loaded) {
-      print_loaded_message();
+      print_module_detected_message(loaded);
     }
     return 1;
   }
 
   if (loaded) {
-    print_loaded_message();
+    print_module_detected_message(loaded);
     return 1;
   }
 
@@ -118,13 +118,13 @@ int config_mod_delete() {
   if (getuid()) {
     printf("%s\n", ADMIN_REQUIRED);
     if (!loaded) {
-      print_loaded_message();
+      print_module_detected_message(loaded);
     }
     return 1;
   }
 
   if (!loaded) {
-    print_loaded_message();
+    print_module_detected_message(loaded);
     return 1;
   }
 
@@ -139,28 +139,36 @@ int config_mod_delete() {
 }
 
 int config_mod_detect() {
-  print_loaded_message();
+  int loaded = is_v4l_loopback_module_loaded();
+  print_module_detected_message(loaded);
   return 0;
 }
 
 int config_cam_activate() {
-
-  int loaded = is_v4l_loopback_module_loaded();
   if (getuid()) {
     printf("%s\n", ADMIN_REQUIRED);
     return 1;
   }
 
+  int loaded = is_v4l_loopback_module_loaded();
   if (!loaded) {
     int status = load_v4l_loopback_module();
     if (status) {
       printf("Unable to load virtual camera module. Has v4l2loopback been "
              "installed?\n\n");
-      printf("To install enter.\n");
+      printf("To install copy/paste or enter.\n");
       printf("sudo apt install v4l2loopback-dkms v4l2loopback-utils\n");
       return 1;
     }
-    print_loaded_message();
+    print_module_detected_message(loaded);
+  }
+
+  char virtual_paths[10][32] = {0};
+  size_t virtual_paths_count = 0;
+  if (strlen(*flag_virtual) > 0) {
+    strncpy(virtual_paths[0], *flag_virtual, sizeof(virtual_paths[0]));
+    virtual_paths_count++;
+  } else {
   }
 
   int status = v4l_loopback_device_set_caps(*flag_virtual);
@@ -213,17 +221,19 @@ void show_config(DeviceConfig *config) {
 }
 
 int config_list_devices() {
-#define MAX_DEV_INFO 32
-  DeviceInfo infos[MAX_DEV_INFO] = {0};
-  int device_count = find_devices(infos, sizeof(infos) / sizeof(infos[0]));
+  info_list info_list;
+  entry_list entry_list;
+
+  int device_count = find_devices(&info_list, &entry_list);
   if (device_count < 0) {
     print_log(DEV_LOG_ERROR,
-              "config_list_devices.find_devices_shallow failed: "
+              "config_list_devices.find_devices failed: "
               "status=%d",
               device_count);
     return -1;
   }
 
+  DeviceInfo *infos = info_list.infos;
   for (int i = 0; i < device_count; i++) {
     printf("camera: %d\n", i);
     show_info(&infos[i]);

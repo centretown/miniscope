@@ -8,6 +8,7 @@
 
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -124,16 +125,63 @@ int test_ctl_caps(int argc, char **argv) {
     }
   }
 
-  int status = v4l_loopback_device_set_caps(*flag_virtual);
-  if (status) {
-    print_log(DEV_LOG_FATAL,
-              "test_ctl_caps.v4l_loopback_device_set_caps failed: "
-              "status=%d",
-              status);
+  int device_count = 0;
+  info_list info_list = {0};
+  if (strlen(*flag_virtual) > 0) {
+    DeviceInfo info = {0};
+    int status = path_info(*flag_virtual, &info);
+    if (status) {
+      print_log(DEV_LOG_ERROR, "test_ctl_caps.not a virtual camera %s",
+                *flag_virtual);
+      return -1;
+    }
+
+    device_count = 1;
+    info_list.info_count = 1;
+    info_list.infos = malloc(sizeof(DeviceInfo));
+    info_list.infos[0] = info;
+  } else {
+    entry_list entry_list = {0};
+    device_count = find_devices(&info_list, &entry_list);
+    free_entry_list(&entry_list);
+    if (device_count < 0) {
+      print_log(DEV_LOG_ERROR,
+                "test_ctl_caps.find_devices failed: "
+                "status=%d",
+                device_count);
+      return -1;
+    }
+  }
+
+  if (device_count < 1) {
+    print_log(DEV_LOG_ERROR, "test_ctl_caps. no virtual cameras found:%d ",
+              device_count);
     return -1;
   }
 
-  return 0;
+  int over_all_status = 0;
+
+  for (int i = 0; i < device_count; i++) {
+    DeviceInfo *info = &info_list.infos[i];
+    if (strcmp(info->driver_name, loop_back_driver_name)) {
+      log_device_info(info);
+      continue;
+    }
+
+    int status = v4l_loopback_device_set_caps(info->path);
+    if (status) {
+      print_log(DEV_LOG_ERROR,
+                "test_ctl_caps.v4l_loopback_device_set_caps failed: "
+                "status=%d",
+                status);
+      over_all_status = status;
+      continue;
+    }
+    print_log(DEV_LOG_INFO,
+              "test_ctl_caps.v4l_loopback_device_set_caps SUCCESS");
+  }
+
+  return over_all_status;
 }
 
 int test_mod_detect(int argc, char **argv) {
@@ -142,6 +190,27 @@ int test_mod_detect(int argc, char **argv) {
   print_log(DEV_LOG_INFO, "test_mod_detect.is_v4l_loopback_module_loaded=%s",
             (loaded) ? "true" : "false");
 
+  info_list info_list = {0};
+  entry_list entry_list = {0};
+
+  int device_count = find_devices(&info_list, &entry_list);
+  if (device_count < 0) {
+    print_log(DEV_LOG_ERROR,
+              "config_list_devices.find_devices failed: "
+              "status=%d",
+              device_count);
+    return -1;
+  }
+
+  for (int i = 0; i < device_count; i++) {
+    DeviceInfo *info = &info_list.infos[i];
+    if (!strcmp(info->driver_name, loop_back_driver_name)) {
+      log_device_info(info);
+    }
+  }
+
+  free_info_list(&info_list);
+  free_entry_list(&entry_list);
   return 0;
 }
 
@@ -174,24 +243,28 @@ int test_mod_delete(int argc, char **argv) {
 
 int test_find_devices(int argc, char **argv) {
   print_log(DEV_LOG_INFO, "\ntest_find_devices...");
-  DeviceInfo device_infos[32] = {0};
-  int count = find_devices(device_infos, 32);
-  if (count < 0) {
-    print_log(DEV_LOG_FATAL,
-              "test_find_devices.find_devices failed: "
+  info_list info_list = {0};
+  entry_list entry_list = {0};
+
+  int device_count = find_devices(&info_list, &entry_list);
+  if (device_count < 0) {
+    print_log(DEV_LOG_ERROR,
+              "config_list_devices.find_devices failed: "
               "status=%d",
-              count);
+              device_count);
     return -1;
   }
 
-  if (count < 0) {
-    print_log(DEV_LOG_WARN, "test_find_devices no devices found=%d", count);
+  if (device_count == 0) {
+    print_log(DEV_LOG_WARN, "test_find_devices no devices found=%d",
+              device_count);
     return 0;
   }
 
-  for (int i = 0; i < count; i++) {
+  DeviceInfo *infos = info_list.infos;
+  for (int i = 0; i < device_count; i++) {
     Device device = {0};
-    device.path = device_infos[i].path;
+    device.path = infos[i].path;
     int status = device_open(&device);
     if (status) {
       print_log(DEV_LOG_ERROR, "test_find_devices.device_open failed");
@@ -247,7 +320,7 @@ int process(int argc, char **argv) {
   flag_test =
       flag_str("-test", "",
                "test: log, flags, log, exe, setup, all\n"
-               "\t    flags    - display usage text, flag values end exit\n"
+               "\t    flags    - display usage text, flag values and exit\n"
                "\t    log      - run the logging test\n"
                "\t    exe      - run the external 'ls' command with flags\n"
                "\t    setup    - test the camera setup procedure\n"

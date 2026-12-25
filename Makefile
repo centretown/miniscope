@@ -1,6 +1,6 @@
 .PHONY: all clean
 
-# DEVFLAG += -DDEV_DEBUG=1 -ggdb -Og
+DEVFLAG += -DDEV_DEBUG=1 -ggdb -Og
 export DEVFLAG
 
 all:

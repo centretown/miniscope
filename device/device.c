@@ -28,6 +28,9 @@
 const char *wrong_device = "not a V4L capture device";
 static const uint32_t buffer_invalid = -1;
 
+const char *loop_back_driver_name = "v4l2 loopback";
+const char *uvc_driver_name = "uvcvideo";
+
 const struct v4l2_frmsize_discrete common_sizes[] = {
     {160, 120},   {176, 144},   {320, 180},   {320, 240},
     {352, 288},   {640, 360},   {640, 480},   {800, 600},
@@ -45,7 +48,7 @@ const size_t common_interval_count =
 int device_get_controls(Device *device, control_list *device_controls) {
   int status = fd_get_controls(device->fd, device_controls);
   if (status) {
-      return status;
+    return status;
   }
 
   return 0;
@@ -123,17 +126,38 @@ int fd_log_controls(int fd, control_list *device_controls) {
       print_log(DEV_LOG_INFO, "current value is unknown");
 #endif
     }
-    print_log(
-        DEV_LOG_INFO,
-        "%s id=%d value=%d, minimum=%d, maximum=%d, step=%d, default=%d",
-        query_ctrl->name, query_ctrl->id, ctrl.value, query_ctrl->minimum,
-        query_ctrl->maximum, query_ctrl->step, query_ctrl->default_value);
+    print_log(DEV_LOG_INFO,
+              "%s id=%d value=%d, minimum=%d, maximum=%d, step=%d, default=%d",
+              query_ctrl->name, query_ctrl->id, ctrl.value, query_ctrl->minimum,
+              query_ctrl->maximum, query_ctrl->step, query_ctrl->default_value);
   }
   return 0;
 }
 
 int device_info(Device *device, DeviceInfo *info) {
   return fd_info(device->fd, info);
+}
+
+int path_info(const char *pathname, DeviceInfo *info) {
+  int fd = open(pathname, O_RDONLY);
+  if (fd == -1) {
+#ifdef DEV_DEBUG
+    print_log(DEV_LOG_ERROR, "path_info.open open %s", pathname);
+    report_error();
+    return -1;
+#endif
+  }
+  strncpy(info->path, pathname, sizeof(info->path) - 1);
+  int status = fd_info(fd, info);
+  if (status) {
+#ifdef DEV_DEBUG
+    print_log(DEV_LOG_WARN, "device %s is not a camera", info->path);
+#endif
+    close(fd);
+    return -1;
+  }
+  close(fd);
+  return 0;
 }
 
 int fd_info(int fd, DeviceInfo *info) {

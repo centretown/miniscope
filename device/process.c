@@ -6,6 +6,7 @@
 #include "../flags/flags.h"
 #endif
 
+#include "../allocator/allocator.h"
 #include "../log/log.h"
 #include "../vendor/stb_image.h"
 #include "../vendor/stb_image_write.h"
@@ -505,7 +506,6 @@ int end_system_process(int pid, unsigned long ms) {
 }
 
 static char *device_location = "/dev";
-
 // returns non zero if selected
 int device_selector(const struct dirent *entry) {
   char filename[256 * 2] = {0};
@@ -551,8 +551,9 @@ int device_selector(const struct dirent *entry) {
   int fd = open(filename, O_RDWR | O_CLOEXEC, 0);
   if (fd < 0) {
 #ifdef DEV_DEBUG
-    if (*flag_verbose)
-      print_log(DEV_LOG_WARN, "device_selector.open %s", entry->d_name);
+    if (*flag_verbose) {
+      print_log(DEV_DEBUG, "device_selector.open %s", entry->d_name);
+    }
 #endif
     return 0;
   }
@@ -609,82 +610,67 @@ int device_selector(const struct dirent *entry) {
   return 1;
 }
 
-int scan_devices_dir(const char *location, struct dirent ***namelist) {
-
-  int entry_count = scandir(location, namelist, device_selector, alphasort);
-  if (entry_count < 0) {
-    print_log(DEV_LOG_ERROR, "scan_devices_dir.scandir failed");
-    report_error();
-    return 0;
+void free_entry_list(entry_list *list) {
+  assert(list && "free_entry_list.entry_list is null");
+  for (int i = 0; i < list->entry_count; i++) {
+    free(list->entries[i]);
   }
-  return entry_count;
+  free(list->entries);
 }
 
-int find_devices(DeviceInfo info[], size_t info_count) {
-  if (info == NULL) {
-    print_log(DEV_LOG_ERROR, "find_devices info not specified (NULL)");
-    return -1;
-  }
-  if (info_count < 1) {
-    print_log(DEV_LOG_ERROR, "find_devices info_count is less than one");
+void free_info_list(info_list *list) {
+  assert(list && "free_entry_list.entry_list is null");
+  free(list->infos);
+}
+
+int find_devices(info_list *info_list, entry_list *entry_list) {
+
+  if (info_list == NULL || entry_list == NULL) {
+    print_log(DEV_LOG_ERROR, "find_devices lists not specified (NULL)");
     return -1;
   }
 
-  struct dirent **namelist = NULL;
-  int device_count = 0;
-  int entry_count = 0;
-  char *current_location = device_location;
-
-  entry_count = scan_devices_dir(current_location, &namelist);
-  if (entry_count == 0) {
 #ifdef DEV_DEBUG
-    print_log(DEV_LOG_WARN, "find_devices.scan_devices_dir no cameras found");
+  print_log(DEV_LOG_INFO, "find_devices.scandir cameras found");
 #endif
-    free(namelist);
+  struct dirent ***namelist = &entry_list->entries;
+  int count = scandir(device_location, namelist, device_selector, alphasort);
+  if (count < 0) {
+    print_log(DEV_LOG_ERROR, "find_devices.scandir failed");
+    report_error();
+    return -1;
+  }
+
+  entry_list->entry_count = count;
+  if (count == 0) {
+#ifdef DEV_DEBUG
+    print_log(DEV_LOG_WARN, "find_devices.scandir no cameras found");
+#endif
     return 0;
   }
+#ifdef DEV_DEBUG
+  print_log(DEV_LOG_INFO, "find_devices.scan_devices_dir %d cameras found",
+            count);
+#endif
 
-  device_count = entry_count;
-  if (entry_count > info_count) {
-    print_log(DEV_LOG_WARN, "find_devices.cameras found %d exceeds capacity %d",
-              entry_count, info);
-    device_count = info_count;
-  }
+  info_list->info_count = count;
+  info_list->infos = malloc(count * sizeof(DeviceInfo));
+  memset(info_list->infos, 0, count * sizeof(DeviceInfo));
+  DeviceInfo *infos = info_list->infos;
 
-  for (int i = 0; i < device_count; i++) {
-    struct dirent *entry = namelist[i];
+  for (int i = 0; i < count; i++) {
+    struct dirent *entry = entry_list->entries[i];
     char pathname[256 * 2] = {0};
     snprintf(pathname, sizeof(pathname) - 1, "%s/%s", device_location,
              entry->d_name);
-
-    int fd = open(pathname, O_RDONLY);
-    if (fd == -1) {
-#ifdef DEV_DEBUG
-      print_log(DEV_LOG_ERROR, "find_devices.open open %s", pathname);
-      report_error();
-#endif
-      continue;
-    }
-
-    strncpy(info[i].path, pathname, sizeof(info[i].path) - 1);
-    int status = fd_info(fd, &info[i]);
+    int status = path_info(pathname, &infos[i]);
     if (status) {
 #ifdef DEV_DEBUG
-      print_log(DEV_LOG_INFO, "%s", info[i].path);
-      print_log(DEV_LOG_WARN, "device %s is not a camera", entry->d_name);
+      print_log(DEV_LOG_ERROR, "find_devices.path_info failed %s", pathname);
+      report_error();
 #endif
-      close(fd);
-      continue;
+      return -1;
     }
-#ifdef DEV_DEBUG
-    log_device_info(&info[i]);
-#endif
-    close(fd);
   }
-
-  for (int i = 0; i < entry_count; i++) {
-    free(namelist[i]);
-  }
-  free(namelist);
-  return device_count;
+  return count;
 }

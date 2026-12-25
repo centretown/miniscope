@@ -4,18 +4,25 @@
 #include <raymath.h>
 
 gui_cmd check_keys() {
-  if (IsKeyDown(KEY_HOME))
+  int key = GetKeyPressed();
+  if (!key) {
+    return GUI_CMD_NONE;
+  }
+  int cmd = GUI_CMD_NONE;
+  switch (key) {
+  case KEY_HOME:
     return GUI_CMD_HOME;
-  if (IsKeyDown(KEY_END))
+  case KEY_END:
     return GUI_CMD_END;
-  if (IsKeyDown(KEY_RIGHT))
+  case KEY_RIGHT:
     return GUI_CMD_RIGHT;
-  if (IsKeyDown(KEY_LEFT))
+  case KEY_LEFT:
     return GUI_CMD_LEFT;
-  if (IsKeyDown(KEY_UP))
+  case KEY_UP:
     return GUI_CMD_UP;
-  if (IsKeyDown(KEY_DOWN))
+  case KEY_DOWN:
     return GUI_CMD_DOWN;
+  }
   return GUI_CMD_NONE;
 }
 

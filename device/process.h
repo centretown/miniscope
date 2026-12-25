@@ -14,9 +14,25 @@ typedef struct {
   size_t buffer_size;
 } ARGV_SPEC;
 
+typedef struct {
+  size_t entry_count;
+  struct dirent **entries;
+} entry_list;
+
+void free_entry_list(entry_list *list);
+
+typedef struct {
+  size_t info_count;
+  DeviceInfo *infos;
+} info_list;
+
+void free_info_list(info_list *list);
+
 // shallow
-int find_devices(DeviceInfo info[], size_t count);
+int find_devices(info_list *info_list, entry_list *entry_list);
 int scan_devices_dir(const char *location, struct dirent ***namelist);
+// int find_virtual_device_paths(char *virtual_paths[],
+//                               size_t virtual_paths_count);
 
 int setup_device(Device *device, char *in, char *out);
 int teardown_device(Device *device);
