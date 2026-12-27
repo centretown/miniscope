@@ -29,10 +29,10 @@ typedef struct {
 void free_info_list(info_list *list);
 
 // shallow
-int find_devices(info_list *info_list, entry_list *entry_list);
+int find_devices(info_list *info_list);
 int scan_devices_dir(const char *location, struct dirent ***namelist);
-// int find_virtual_device_paths(char *virtual_paths[],
-//                               size_t virtual_paths_count);
+int activate_virtual_devices(const char *path);
+int set_device_capabilities(const char *device_path);
 
 int setup_device(Device *device, char *in, char *out);
 int teardown_device(Device *device);
@@ -49,3 +49,4 @@ int run_program(char *program, ...);
 int make_argv(ARGV_SPEC *spec, char *program, va_list argument_list);
 int run_program_argv(char *program, char **argv);
 int end_system_process(int pid, unsigned long ms);
+int is_v4l_loopback_module_loaded(void);

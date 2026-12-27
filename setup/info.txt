@@ -1,0 +1,270 @@
+camera: 0
+  path:           /dev/video0
+  name:           GENERAL - UVC : GENERAL - UVC 
+  driver_name:    uvcvideo
+  driver_version: 7.0.14
+controls:
+  Brightness
+	value:           0
+	minimum:         -127
+	maximum:         127
+	step:            1
+	default_value:   -3457
+  Contrast
+	value:           64
+	minimum:         0
+	maximum:         127
+	step:            1
+	default_value:   64
+  Saturation
+	value:           64
+	minimum:         0
+	maximum:         255
+	step:            1
+	default_value:   64
+  Hue
+	value:           0
+	minimum:         -16000
+	maximum:         16000
+	step:            1
+	default_value:   0
+  Gamma
+	value:           100
+	minimum:         16
+	maximum:         500
+	step:            1
+	default_value:   100
+  Sharpness
+	value:           16
+	minimum:         0
+	maximum:         15
+	step:            1
+	default_value:   16
+  Backlight Compensation
+	value:           -1
+	minimum:         0
+	maximum:         0
+	step:            0
+	default_value:   0
+configurations:
+  configuration: 0
+	pixel format:    MJPG
+	width:           1280
+	height:          720
+	fps:             30/1
+
+camera: 1
+  path:           /dev/video2
+  name:           HD Webcam eMeet C960: HD Webcam
+  driver_name:    uvcvideo
+  driver_version: 7.0.14
+controls:
+  Brightness
+	value:           0
+	minimum:         -64
+	maximum:         64
+	step:            1
+	default_value:   0
+  Contrast
+	value:           32
+	minimum:         0
+	maximum:         64
+	step:            1
+	default_value:   32
+  Saturation
+	value:           65
+	minimum:         0
+	maximum:         128
+	step:            1
+	default_value:   65
+  Hue
+	value:           0
+	minimum:         -40
+	maximum:         40
+	step:            1
+	default_value:   0
+  White Balance, Automatic
+	value:           1
+	minimum:         0
+	maximum:         1
+	step:            1
+	default_value:   1
+  Gamma
+	value:           100
+	minimum:         72
+	maximum:         500
+	step:            1
+	default_value:   100
+  Gain
+	value:           0
+	minimum:         0
+	maximum:         100
+	step:            1
+	default_value:   0
+  Power Line Frequency
+	value:           2
+	minimum:         0
+	maximum:         2
+	step:            1
+	default_value:   2
+  White Balance Temperature
+	value:           4600
+	minimum:         2800
+	maximum:         6500
+	step:            1
+	default_value:   4600
+  Sharpness
+	value:           3
+	minimum:         0
+	maximum:         6
+	step:            1
+	default_value:   3
+  Backlight Compensation
+	value:           30
+	minimum:         0
+	maximum:         160
+	step:            1
+	default_value:   30
+configurations:
+  configuration: 0
+	pixel format:    MJPG
+	width:           1920
+	height:          1080
+	fps:             30/1
+  configuration: 1
+	pixel format:    MJPG
+	width:           1280
+	height:          960
+	fps:             30/1
+  configuration: 2
+	pixel format:    MJPG
+	width:           1280
+	height:          720
+	fps:             30/1
+  configuration: 3
+	pixel format:    MJPG
+	width:           1024
+	height:          576
+	fps:             30/1
+  configuration: 4
+	pixel format:    MJPG
+	width:           800
+	height:          600
+	fps:             30/1
+  configuration: 5
+	pixel format:    MJPG
+	width:           640
+	height:          480
+	fps:             30/1
+  configuration: 6
+	pixel format:    MJPG
+	width:           640
+	height:          360
+	fps:             30/1
+  configuration: 7
+	pixel format:    YUYV
+	width:           640
+	height:          480
+	fps:             30/1
+  configuration: 8
+	pixel format:    YUYV
+	width:           640
+	height:          360
+	fps:             30/1
+
+camera: 2
+  path:           /dev/video4
+  name:           virtual microscope
+  driver_name:    v4l2 loopback
+  driver_version: 7.0.14
+controls:
+  keep_format
+	value:           1
+	minimum:         0
+	maximum:         1
+	step:            1
+	default_value:   0
+  sustain_framerate
+	value:           1
+	minimum:         0
+	maximum:         1
+	step:            1
+	default_value:   0
+  timeout
+	value:           0
+	minimum:         0
+	maximum:         100000
+	step:            1
+	default_value:   0
+  timeout_image_io
+	value:           0
+	minimum:         0
+	maximum:         1
+	step:            1
+	default_value:   0
+configurations:
+
+camera: 3
+  path:           /dev/video6
+  name:           virtual camera 1
+  driver_name:    v4l2 loopback
+  driver_version: 7.0.14
+controls:
+  keep_format
+	value:           1
+	minimum:         0
+	maximum:         1
+	step:            1
+	default_value:   0
+  sustain_framerate
+	value:           1
+	minimum:         0
+	maximum:         1
+	step:            1
+	default_value:   0
+  timeout
+	value:           0
+	minimum:         0
+	maximum:         100000
+	step:            1
+	default_value:   0
+  timeout_image_io
+	value:           0
+	minimum:         0
+	maximum:         1
+	step:            1
+	default_value:   0
+configurations:
+
+camera: 4
+  path:           /dev/video8
+  name:           virtual camera 2
+  driver_name:    v4l2 loopback
+  driver_version: 7.0.14
+controls:
+  keep_format
+	value:           1
+	minimum:         0
+	maximum:         1
+	step:            1
+	default_value:   0
+  sustain_framerate
+	value:           1
+	minimum:         0
+	maximum:         1
+	step:            1
+	default_value:   0
+  timeout
+	value:           0
+	minimum:         0
+	maximum:         100000
+	step:            1
+	default_value:   0
+  timeout_image_io
+	value:           0
+	minimum:         0
+	maximum:         1
+	step:            1
+	default_value:   0
+configurations:
+

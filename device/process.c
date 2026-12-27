@@ -10,7 +10,6 @@
 #include "../log/log.h"
 #include "../vendor/stb_image.h"
 #include "../vendor/stb_image_write.h"
-#include "device.h"
 
 #include <assert.h>
 #include <errno.h>
@@ -29,6 +28,8 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+
+static char *control_device = "/sys/module/v4l2loopback";
 
 volatile sig_atomic_t sig_atomic = 0;
 void signal_handler(int signal) { sig_atomic = signal; }
@@ -478,7 +479,9 @@ int end_system_process(int pid, unsigned long ms) {
     if (waitpid(pid, &status, 0) < 0) {
       print_log(DEV_LOG_WARN, "run_system_command: program already done");
     } else {
+#ifdef DEV_DEBUG
       print_log(DEV_LOG_INFO, "run_system_command: program is done");
+#endif
     }
 
     if (WIFSIGNALED(status) &&
@@ -623,29 +626,81 @@ void free_info_list(info_list *list) {
   free(list->infos);
 }
 
-int find_devices(info_list *info_list, entry_list *entry_list) {
+// NULL path will activate all
+int activate_virtual_devices(const char *path) {
 
-  if (info_list == NULL || entry_list == NULL) {
+  int device_count = 0;
+  info_list info_list = {0};
+  if (path != NULL) {
+    DeviceInfo info = {0};
+    int status = path_info(path, &info);
+    if (status) {
+      print_log(DEV_LOG_ERROR, "test_ctl_caps.not a virtual camera %s", path);
+      return -1;
+    }
+
+    device_count = 1;
+    info_list.info_count = 1;
+    info_list.infos = malloc(sizeof(DeviceInfo));
+    info_list.infos[0] = info;
+  } else {
+    device_count = find_devices(&info_list);
+    if (device_count < 0) {
+      print_log(DEV_LOG_ERROR,
+                "test_ctl_caps.find_devices failed: "
+                "status=%d",
+                device_count);
+      return -1;
+    }
+  }
+
+  for (int i = 0; i < device_count; i++) {
+    DeviceInfo *info = &info_list.infos[i];
+    if (strcmp(info->driver_name, loop_back_driver_name)) {
+#ifdef DEV_DEBUG
+      log_device_info(info);
+#endif
+      continue;
+    }
+
+    int status = set_device_capabilities(info->path);
+    if (status) {
+      print_log(DEV_LOG_ERROR,
+                "test_ctl_caps.v4l_loopback_device_set_caps failed: "
+                "status=%d",
+                status);
+      continue;
+    }
+#ifdef DEV_DEBUG
+    print_log(DEV_LOG_INFO,
+              "test_ctl_caps.v4l_loopback_device_set_caps SUCCESS");
+#endif
+  }
+  return 0;
+}
+
+int find_devices(info_list *info_list) {
+  if (info_list == NULL) {
     print_log(DEV_LOG_ERROR, "find_devices lists not specified (NULL)");
     return -1;
   }
 
-#ifdef DEV_DEBUG
-  print_log(DEV_LOG_INFO, "find_devices.scandir cameras found");
-#endif
-  struct dirent ***namelist = &entry_list->entries;
-  int count = scandir(device_location, namelist, device_selector, alphasort);
+  entry_list entry_list = {0};
+
+  int count =
+      scandir(device_location, &entry_list.entries, device_selector, alphasort);
   if (count < 0) {
     print_log(DEV_LOG_ERROR, "find_devices.scandir failed");
     report_error();
     return -1;
   }
 
-  entry_list->entry_count = count;
+  entry_list.entry_count = count;
   if (count == 0) {
 #ifdef DEV_DEBUG
     print_log(DEV_LOG_WARN, "find_devices.scandir no cameras found");
 #endif
+    free_entry_list(&entry_list);
     return 0;
   }
 #ifdef DEV_DEBUG
@@ -659,18 +714,175 @@ int find_devices(info_list *info_list, entry_list *entry_list) {
   DeviceInfo *infos = info_list->infos;
 
   for (int i = 0; i < count; i++) {
-    struct dirent *entry = entry_list->entries[i];
-    char pathname[256 * 2] = {0};
+    struct dirent *entry = entry_list.entries[i];
+    char pathname[sizeof(entry->d_name) * 2 + 8] = {0};
     snprintf(pathname, sizeof(pathname) - 1, "%s/%s", device_location,
              entry->d_name);
+
     int status = path_info(pathname, &infos[i]);
     if (status) {
-#ifdef DEV_DEBUG
       print_log(DEV_LOG_ERROR, "find_devices.path_info failed %s", pathname);
       report_error();
-#endif
+      free_entry_list(&entry_list);
       return -1;
     }
   }
+  free_entry_list(&entry_list);
   return count;
+}
+
+int control_set_value(int fd, int cid, int value) {
+  struct v4l2_control ctrl = {.id = cid, .value = value};
+  int status = ioctl(fd, VIDIOC_S_CTRL, &ctrl);
+  if (status) {
+    print_log(DEV_LOG_ERROR, "control_set_value.VIDIOC_S_CTRL failed=%d:%d",
+              cid, status);
+  }
+  return status;
+}
+
+int loopback_control_set_fps(const char *devicename, const char *fps) {
+#define FPS_BUFFER_SIZE 128
+  char sys_device_name[FPS_BUFFER_SIZE] = {0};
+  char fps_buffer[FPS_BUFFER_SIZE] = {0};
+
+  char *device_suffix = strrchr(devicename, '/');
+  if (device_suffix == NULL) {
+    print_log(DEV_LOG_ERROR, "loopback_control_set_fps.%s invalid device name",
+              devicename);
+    return -1;
+  }
+
+  snprintf(sys_device_name, sizeof(sys_device_name) - 1,
+           "/sys/devices/virtual/video4linux%s/%s", device_suffix, "format");
+
+#ifdef DEV_DEBUG
+  print_log(DEV_LOG_INFO, "loopback_control_set_fps.%s", sys_device_name);
+#endif
+
+  int fd = open(sys_device_name, O_WRONLY);
+  if (fd < 0) {
+    print_log(DEV_LOG_ERROR, "loopback_control_set_fps. failed to open %s",
+              sys_device_name);
+    report_error();
+    return -1;
+  }
+
+  size_t length = snprintf(fps_buffer, sizeof(fps_buffer) - 1, "@%s", fps);
+  int status = write(fd, fps_buffer, length);
+  if (status < 0) {
+    print_log(DEV_LOG_ERROR, "loopback_control_set_fps. failed to set fps %s",
+              sys_device_name);
+    report_error();
+    close(fd);
+    return -1;
+  }
+
+  close(fd);
+  return 0;
+}
+
+int set_device_capabilities(const char *device_path) {
+
+  int fd = open(device_path, O_RDWR);
+  if (fd == -1) {
+    print_log(DEV_LOG_ERROR, "device_open: open %s", device_path);
+    report_error();
+    return -1;
+  }
+
+  struct v4l2_capability vid_caps;
+  int status = ioctl(fd, VIDIOC_QUERYCAP, &vid_caps);
+  if (status == -1) {
+    print_log(DEV_LOG_ERROR,
+              "Query device capabilities failed (VIDIOC_QUERYCAP)");
+    report_error();
+    goto done;
+  }
+
+  struct v4l2_format vid_format = {0};
+  vid_format.type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
+  status = ioctl(fd, VIDIOC_G_FMT, &vid_format);
+  if (status == -1) {
+    report_error();
+    goto done;
+  }
+
+  vid_format.fmt.pix.width = 1280;
+  vid_format.fmt.pix.height = 720;
+  char fourcc_buf[5] = "MJPG";
+  unsigned int fourcc = to_fourcc(fourcc_buf);
+  vid_format.fmt.pix.pixelformat = fourcc;
+  status = ioctl(fd, VIDIOC_S_FMT, &vid_format);
+  if (status == -1) {
+    report_error();
+    goto done;
+  }
+
+  control_list device_controls;
+  status = fd_get_controls(fd, &device_controls);
+  if (status == -1) {
+    goto done;
+  }
+
+  for (int i = 0; i < device_controls.size; i++) {
+#ifdef DEV_DEBUG
+    print_log(DEV_LOG_INFO, "%d id:%d name=%s", i,
+              device_controls.controls[i].id, device_controls.controls[i].name);
+#endif
+    if (!strncmp((char *)device_controls.controls[i].name, "keep_format",
+                 sizeof(device_controls.controls[i].name))) {
+      status = control_set_value(fd, device_controls.controls[i].id, 1);
+      if (status) {
+        print_log(DEV_LOG_ERROR,
+                  "v4l_loopback_device_set_caps.control_set_value failed");
+      }
+#ifdef DEV_DEBUG
+      print_log(DEV_LOG_INFO, "keep_format succeeded");
+#endif
+    }
+
+    if (!strncmp((char *)device_controls.controls[i].name, "sustain_framerate",
+                 sizeof(device_controls.controls[i].name))) {
+      status = loopback_control_set_fps(device_path, "30");
+      if (status) {
+        print_log(
+            DEV_LOG_ERROR,
+            "v4l_loopback_device_set_caps.loopback_control_set_fps failed");
+        goto done;
+      }
+
+      status = control_set_value(fd, device_controls.controls[i].id, 1);
+      if (status) {
+        print_log(DEV_LOG_ERROR,
+                  "v4l_loopback_device_set_caps.control_set_value failed");
+        goto done;
+      }
+#ifdef DEV_DEBUG
+      print_log(DEV_LOG_INFO, "sustain_framerate succeeded");
+#endif
+    }
+  }
+
+done:
+  close(fd);
+  return status;
+}
+
+int is_v4l_loopback_module_loaded() {
+  struct stat statbuf = {0};
+  int status = stat(control_device, &statbuf);
+#ifdef DEV_DEBUG
+  if (status) {
+    print_log(DEV_LOG_WARN,
+              "is_v4l_loopback_module_loaded: failed to detect %s",
+              control_device);
+    report_warning();
+  } else {
+    print_log(DEV_LOG_INFO,
+              "is_v4l_loopback_module_loaded: succeeded in detecting %s",
+              control_device);
+  }
+#endif
+  return !status;
 }

@@ -8,7 +8,6 @@ gui_cmd check_keys() {
   if (!key) {
     return GUI_CMD_NONE;
   }
-  int cmd = GUI_CMD_NONE;
   switch (key) {
   case KEY_HOME:
     return GUI_CMD_HOME;

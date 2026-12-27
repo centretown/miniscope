@@ -51,6 +51,12 @@ int test_log(int argc, char **argv) {
   print_log(DEV_DEBUG, "DEV_DEBUG %s:%d",
             "only show this when DEV_DEBUG defined", -1);
 #endif
+
+  // print_display(DEV_LOG_INFO, "DEV_LOG_INFO");
+  // print_display(DEV_LOG_WARN, "DEV_LOG_WARN %d", 77);
+  // print_display(DEV_LOG_ERROR, "DEV_LOG_ERROR %s", "bad stuff could happen");
+  // print_display(DEV_LOG_FATAL, "DEV_LOG_FATAL %s:%d", "bad stuff has
+  // happened", 77);
   return 0;
 }
 
@@ -109,10 +115,11 @@ int test_exe(int argc, char **argv) {
   return 0;
 }
 
-int test_ctl_caps(int argc, char **argv) {
-  print_log(DEV_LOG_INFO, "\n\ntest_ctl_caps...");
+int test_activate_virtual_devices(int argc, char **argv) {
+  print_log(DEV_LOG_INFO, "\n\test_activate_virtual_devices...");
   int loaded = is_v4l_loopback_module_loaded();
-  print_log(DEV_LOG_INFO, "test_ctl_caps.is_v4l_loopback_module_loaded=%s",
+  print_log(DEV_LOG_INFO,
+            "test_activate_virtual_devices.is_v4l_loopback_module_loaded=%s",
             (loaded) ? "true" : "false");
   if (!loaded) {
     int status = load_v4l_loopback_module();
@@ -125,63 +132,12 @@ int test_ctl_caps(int argc, char **argv) {
     }
   }
 
-  int device_count = 0;
-  info_list info_list = {0};
+  char *activation_path = NULL;
   if (strlen(*flag_virtual) > 0) {
-    DeviceInfo info = {0};
-    int status = path_info(*flag_virtual, &info);
-    if (status) {
-      print_log(DEV_LOG_ERROR, "test_ctl_caps.not a virtual camera %s",
-                *flag_virtual);
-      return -1;
-    }
-
-    device_count = 1;
-    info_list.info_count = 1;
-    info_list.infos = malloc(sizeof(DeviceInfo));
-    info_list.infos[0] = info;
-  } else {
-    entry_list entry_list = {0};
-    device_count = find_devices(&info_list, &entry_list);
-    free_entry_list(&entry_list);
-    if (device_count < 0) {
-      print_log(DEV_LOG_ERROR,
-                "test_ctl_caps.find_devices failed: "
-                "status=%d",
-                device_count);
-      return -1;
-    }
+    activation_path = *flag_virtual;
   }
 
-  if (device_count < 1) {
-    print_log(DEV_LOG_ERROR, "test_ctl_caps. no virtual cameras found:%d ",
-              device_count);
-    return -1;
-  }
-
-  int over_all_status = 0;
-
-  for (int i = 0; i < device_count; i++) {
-    DeviceInfo *info = &info_list.infos[i];
-    if (strcmp(info->driver_name, loop_back_driver_name)) {
-      log_device_info(info);
-      continue;
-    }
-
-    int status = v4l_loopback_device_set_caps(info->path);
-    if (status) {
-      print_log(DEV_LOG_ERROR,
-                "test_ctl_caps.v4l_loopback_device_set_caps failed: "
-                "status=%d",
-                status);
-      over_all_status = status;
-      continue;
-    }
-    print_log(DEV_LOG_INFO,
-              "test_ctl_caps.v4l_loopback_device_set_caps SUCCESS");
-  }
-
-  return over_all_status;
+  return activate_virtual_devices(activation_path);
 }
 
 int test_mod_detect(int argc, char **argv) {
@@ -193,7 +149,7 @@ int test_mod_detect(int argc, char **argv) {
   info_list info_list = {0};
   entry_list entry_list = {0};
 
-  int device_count = find_devices(&info_list, &entry_list);
+  int device_count = find_devices(&info_list);
   if (device_count < 0) {
     print_log(DEV_LOG_ERROR,
               "config_list_devices.find_devices failed: "
@@ -244,9 +200,7 @@ int test_mod_delete(int argc, char **argv) {
 int test_find_devices(int argc, char **argv) {
   print_log(DEV_LOG_INFO, "\ntest_find_devices...");
   info_list info_list = {0};
-  entry_list entry_list = {0};
-
-  int device_count = find_devices(&info_list, &entry_list);
+  int device_count = find_devices(&info_list);
   if (device_count < 0) {
     print_log(DEV_LOG_ERROR,
               "config_list_devices.find_devices failed: "
@@ -258,6 +212,7 @@ int test_find_devices(int argc, char **argv) {
   if (device_count == 0) {
     print_log(DEV_LOG_WARN, "test_find_devices no devices found=%d",
               device_count);
+    free_info_list(&info_list);
     return 0;
   }
 
@@ -312,6 +267,7 @@ int test_find_devices(int argc, char **argv) {
     device_close(&device);
   }
 
+  free_info_list(&info_list);
   return 0;
 }
 
@@ -414,7 +370,7 @@ int process(int argc, char **argv) {
     }
     switch (i) {
     case CAMERA_SETUP:
-      status = test_ctl_caps(argc, argv);
+      status = test_activate_virtual_devices(argc, argv);
       break;
     case CAMERA_LIST:
       status = test_find_devices(argc, argv);

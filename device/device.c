@@ -141,11 +141,9 @@ int device_info(Device *device, DeviceInfo *info) {
 int path_info(const char *pathname, DeviceInfo *info) {
   int fd = open(pathname, O_RDONLY);
   if (fd == -1) {
-#ifdef DEV_DEBUG
     print_log(DEV_LOG_ERROR, "path_info.open open %s", pathname);
     report_error();
     return -1;
-#endif
   }
   strncpy(info->path, pathname, sizeof(info->path) - 1);
   int status = fd_info(fd, info);

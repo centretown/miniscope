@@ -10,8 +10,8 @@ LDLIBS = -lm -lminiscope
 
 all: $(TARGETS)
 
-setup: $(OBJS)
-	$(CC) -o config $(OBJS) $(LDFLAGS) $(LDLIBS)
+setup: $(OBJS) ../lib/libminiscope.a
+	$(CC) -o setup $(OBJS) $(LDFLAGS) $(LDLIBS)
 
 setup.o: setup.c setup.h
 	$(CC) -c $(CFLAGS) $(DEVFLAG) setup.c -o setup.o

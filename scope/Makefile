@@ -541,7 +541,7 @@ LDLIBS += -lminiscope
 
 all: scope
 
-scope: $(OBJS)
+scope: $(OBJS) ../lib/libminiscope.a
 	$(CC) -o scope $(CFLAGS) $(DEVFLAG) $(INCLUDE_PATHS) $(OBJS) $(LDFLAGS) $(LDLIBS) -D$(PLATFORM) -D$(TARGET_PLATFORM)
 
 scope.o: scope.c
