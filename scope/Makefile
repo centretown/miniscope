@@ -534,7 +534,7 @@ endif
 
 CURRENT_MAKEFILE = $(lastword $(MAKEFILE_LIST))
 
-OBJS = scope.o gui.o update.o
+OBJS = scope.o gui.o update.o clay_renderer_raylib.o
 # DEVFLAG = -DDEV_DEBUG=1 -ggdb -Og
 LDFLAGS += -L../lib
 LDLIBS += -lminiscope
@@ -552,6 +552,9 @@ gui.o: gui.c gui.h
 
 update.o: update.c update.h
 	$(CC) -c  $(CFLAGS) $(DEVFLAG) $(INCLUDE_PATHS) update.c
+
+clay_renderer_raylib.o: clay_renderer_raylib.c clay_renderer_raylib.h
+	$(CC) -c  $(CFLAGS) $(DEVFLAG) $(INCLUDE_PATHS) clay_renderer_raylib.c
 
 # Clean everything
 clean:

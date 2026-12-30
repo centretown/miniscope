@@ -1,10 +1,9 @@
-#include <signal.h>
 
-#include "../flags/flags.h"
-
+#include "../allocator/allocator.h"
 #include "../device/process.h"
-
+#include "../flags/flags.h"
 #include "gui.h"
+#include <signal.h>
 
 int main(int argc, char **argv) {
   process_flags(argc, argv);
@@ -16,5 +15,6 @@ int main(int argc, char **argv) {
   int status = run_gui(&device);
   raise(SIGINT);
   teardown_device(&device);
+  mem_free();
   return (status) ? 1 : 0;
 }
