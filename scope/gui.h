@@ -22,8 +22,7 @@ typedef struct {
   Clay_String text;
   Clay_String on_text;
   bool pressed;
-  bool clicked;
-  bool turned_on;
+  bool on;
 } ui_button;
 
 typedef struct ui_data {
@@ -34,14 +33,15 @@ typedef struct ui_data {
   bool show_captured;
   info_list device_list;
   gui_captured captured;
-  Rectangle capture_source;
-  Rectangle capture_destination;
+  // Rectangle capture_source;
+  // Rectangle capture_destination;
 
   size_t button_count;
   ui_button *buttons;
 } ui_data;
 
 typedef enum {
+  MENU_BUTTON,
   PAUSE_PLAY_BUTTON,
   RECORD_STOP_BUTTON,
   SNAP_SHOT_BUTTON,
@@ -54,6 +54,5 @@ void free_device_image(void);
 
 Clay_RenderCommandArray ui_update_layout(ui_data *data);
 void render_header_button(ui_data *data, ui_button *button);
-void render_dropdown_menu_item(Clay_String text);
-void list_cameras(ui_data *data);
 void draw_captured(ui_data *data);
+void render_camera_button(ui_data *data, int index);
