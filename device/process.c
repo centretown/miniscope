@@ -6,7 +6,7 @@
 #include "../flags/flags.h"
 #endif
 
-#include "../allocator/allocator.h"
+// #include "../allocator/allocator.h"
 #include "../log/log.h"
 #include "../vendor/stb_image.h"
 #include "../vendor/stb_image_write.h"

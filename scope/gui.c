@@ -23,21 +23,86 @@ void handle_clay_errors(Clay_ErrorData errorData) {
   print_log(DEV_LOG_ERROR, "%s", errorData.errorText.chars);
 }
 
-int run_gui(Device *device) {
-  const int screenWidth = 1280;
-  const int screenHeight = 720;
+#define MAX_DEVICES 32
+ui_device_button device_list[MAX_DEVICES] = {0};
+
+ui_header_button buttons[HEADER_BUTTON_COUNT] = {
+    (ui_header_button){.label = CLAY_STRING("Menu"),
+                       .label_on = CLAY_STRING("Hide"),
+                       .on = false},
+    (ui_header_button){.label = CLAY_STRING("Pause"),
+                       .label_on = CLAY_STRING("Play"),
+                       .on = false},
+    (ui_header_button){.label = CLAY_STRING("Record"),
+                       .label_on = CLAY_STRING("Stop"),
+                       .on = false},
+    (ui_header_button){.label = CLAY_STRING("Snapshot"),
+                       .label_on = CLAY_STRING("Save"),
+                       .on = false},
+};
+
+ui_data data = {
+    .selected_device = 0,
+    .y_offset = 0,
+    .show_captured = true,
+    .header_buttons = buttons,
+    .header_button_count = sizeof(buttons) / sizeof(buttons[0]),
+    .device_button_count = 0,
+    .device_buttons = device_list,
+};
+
+int initialize_devices(ui_data *data, char *device_path) {
+  find_devices(&data->device_list);
+
+  if (data->device_list.info_count == 0) {
+    print_log(DEV_LOG_ERROR, "No devices found. Is it plugged in?");
+    return -1;
+  }
+
+  for (int i = 0; i < data->device_list.info_count; i++) {
+    ui_device_button *button = &data->device_buttons[i];
+    DeviceInfo *info = &data->device_list.infos[i];
+
+    snprintf(button->name, sizeof(button->name) - 1, "Camera %d", i);
+    button->label = (Clay_String){.chars = button->name,
+                                  .isStaticallyAllocated = 1,
+                                  .length = sizeof(button->name) - 1};
+    button->key = (Clay_String){.chars = info->path,
+                                .isStaticallyAllocated = true,
+                                .length = sizeof(info->path)};
+    if (setup_device(&button->device, info->path, NULL)) {
+      continue;
+    }
+
+    button->device_on = true;
+    data->device_button_count++;
+  }
+
+  return 0;
+}
+
+int run_gui(char *device_path, char *virtual_path) {
+  if (initialize_devices(&data, device_path)) {
+    return 1;
+  }
+
+  Device *device = &data.device_buttons[0].device;
+
+  const int screen_width = 1280;
+  const int screen_height = 720;
   const int fontsize = 36;
-  Clay_Raylib_Initialize(screenWidth, screenHeight, "Miniscope",
+
+  Clay_Raylib_Initialize(screen_width, screen_height, "Miniscope",
                          FLAG_WINDOW_RESIZABLE | FLAG_WINDOW_HIGHDPI |
                              FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT);
 
-  uint64_t clayRequiredMemory = Clay_MinMemorySize();
-  Clay_Arena clayMemory = Clay_CreateArenaWithCapacityAndMemory(
-      clayRequiredMemory, malloc(clayRequiredMemory));
-  Clay_Initialize(
-      clayMemory,
-      (Clay_Dimensions){.width = GetScreenWidth(), .height = GetScreenHeight()},
-      (Clay_ErrorHandler){handle_clay_errors});
+  uint64_t clay_required_memory = Clay_MinMemorySize();
+  Clay_Arena clay_memory = Clay_CreateArenaWithCapacityAndMemory(
+      clay_required_memory, malloc(clay_required_memory));
+  Clay_Initialize(clay_memory,
+                  (Clay_Dimensions){.width = (float)GetScreenWidth(),
+                                    .height = (float)GetScreenHeight()},
+                  (Clay_ErrorHandler){handle_clay_errors});
 
   Font fonts[1];
   fonts[FONT_ID_BODY_16] =
@@ -46,36 +111,11 @@ int run_gui(Device *device) {
   Clay_SetMeasureTextFunction(Raylib_MeasureText, fonts);
   SetTargetFPS(30);
 
-  ui_button buttons[HEADER_BUTTON_COUNT] = {
-      (ui_button){.text = CLAY_STRING("Menu"),
-                  .on_text = CLAY_STRING("Hide Menu"),
-                  .on = false},
-      (ui_button){.text = CLAY_STRING("Pause"),
-                  .on_text = CLAY_STRING("Play"),
-                  .on = false},
-      (ui_button){.text = CLAY_STRING("Record"),
-                  .on_text = CLAY_STRING("Stop"),
-                  .on = false},
-      (ui_button){.text = CLAY_STRING("Snapshot"),
-                  .on_text = CLAY_STRING("Save"),
-                  .on = false},
-  };
-
-  ui_data data = {
-      .frameArena = {.memory = (intptr_t)malloc(1024)},
-      .selected_camera = 0,
-      .yOffset = 0,
-      .show_captured = true,
-      .buttons = buttons,
-      .button_count = sizeof(buttons) / sizeof(buttons[0]),
-  };
-
-  find_devices(&data.device_list);
-
   while (!WindowShouldClose()) {
-    data.show_captured = !data.buttons[PAUSE_PLAY_BUTTON].on;
+    data.show_captured = !data.header_buttons[PAUSE_PLAY_BUTTON].on;
+    ui_device_button *button = &data.device_buttons[data.selected_device];
     if (data.show_captured) {
-      capture_image(device, &data.captured);
+      capture_image(device, &button->captured);
     }
 
     Clay_Dimensions dimensions = //
@@ -106,51 +146,24 @@ int run_gui(Device *device) {
   // if raised from ctrl-c this has no effect
   raise(SIGINT);
 
-  if (IsTextureValid(data.captured.texture)) {
-    UnloadTexture(data.captured.texture);
-  }
-  if (IsImageValid(data.captured.image)) {
-    UnloadImage(data.captured.image);
-  }
   UnloadFont(fonts[0]);
-  // UnloadFont(fontIcon);
-  // CloseWindow(); // Close window and OpenGL context
   free_info_list(&data.device_list);
+
+  for (int i = 0; i < data.device_list.info_count; i++) {
+    ui_device_button *button = &data.device_buttons[i];
+    if (button->device_on) {
+      if (IsTextureValid(button->captured.texture)) {
+        UnloadTexture(button->captured.texture);
+      }
+      if (IsImageValid(button->captured.image)) {
+        UnloadImage(button->captured.image);
+      }
+      teardown_device(&button->device);
+    }
+  }
+
   Clay_Raylib_Close();
   return 0;
-}
-
-void draw_captured(ui_data *data) {
-  float screen_width = GetScreenWidth();
-  float screen_height = GetScreenHeight();
-  float aspect_ratio = (float)data->captured.texture.width /
-                       (float)data->captured.texture.height;
-  float destination_width = screen_width;
-  float destination_height = screen_width / aspect_ratio;
-  float destination_x = 0;
-  float destination_y = 0;
-  if (destination_height > screen_height) {
-    destination_width *= (screen_height / destination_height);
-    destination_height = screen_height;
-    destination_x = (screen_width - destination_width) / 2;
-  } else {
-    destination_y = (screen_height - destination_height) / 2;
-  }
-  Rectangle capture_source = //
-      (Rectangle){.x = 0,
-                  .y = 0,
-                  .width = data->captured.texture.width,
-                  .height = data->captured.texture.height};
-
-  Rectangle capture_destination = //
-      (Rectangle){.x = destination_x,
-                  .y = destination_y,
-                  .width = destination_width,
-                  .height = destination_height};
-  Vector2 origin = {0};
-  Color tint = WHITE;
-  DrawTexturePro(data->captured.texture, capture_source, capture_destination,
-                 origin, 0, tint);
 }
 
 void free_device_image() {
@@ -205,21 +218,21 @@ int capture_image(Device *device, gui_captured *captured) {
 }
 
 const Clay_Color button_color = {.r = 140, .g = 140, .b = 140, .a = 127};
-const Clay_Color pressed_color = {.r = 0, .g = 92, .b = 92, .a = 255};
-const Clay_Color hover_color = {.r = 0, .g = 140, .b = 140, .a = 191};
-const Clay_Color text_color = {.r = 255, .g = 255, .b = 63, .a = 255};
+const Clay_Color button_pressed_color = {.r = 0, .g = 92, .b = 92, .a = 255};
+const Clay_Color button_hover_color = {.r = 0, .g = 140, .b = 140, .a = 191};
+const Clay_Color button_text_color = {.r = 255, .g = 255, .b = 63, .a = 255};
 const float side_button_font_size = 20;
 const float header_button_font_size = 15;
-
 const Clay_Color content_background = {.r = 0, .g = 0, .b = 0, .a = 255};
 const Clay_Sizing layoutExpand = {.width = CLAY_SIZING_GROW(0),
                                   .height = CLAY_SIZING_GROW(0)};
-
-const Clay_Padding header_padding = {
+const Clay_Padding header_button_padding = {
     .left = 16, .right = 16, .top = 8, .bottom = 8};
+const Clay_Padding header_bar_padding = {
+    .left = 12, .top = 12, .right = 12, .bottom = 4};
 
 Clay_RenderCommandArray ui_update_layout(ui_data *data) {
-  data->frameArena.offset = 0;
+  data->y_offset = 0;
   Clay_BeginLayout();
   CLAY(CLAY_ID("OuterContainer"),
        {.backgroundColor = content_background,
@@ -227,23 +240,25 @@ Clay_RenderCommandArray ui_update_layout(ui_data *data) {
                    .sizing = layoutExpand,
                    .padding = CLAY_PADDING_ALL(0),
                    .childGap = 16}}) {
-    // Child elements go inside braces
+
     Clay_PointerData pointer_data = Clay_GetPointerState();
     bool headerBarVisible =
-        data->buttons[MENU_BUTTON].on || pointer_data.position.y <= 48;
+        data->header_buttons[MENU_BUTTON].on ||
+        Clay_PointerOver(CLAY_ID("HeaderBar")) ||
+        (pointer_data.position.y <= 50 && pointer_data.position.x <= 150);
+
     if (headerBarVisible) {
       CLAY(CLAY_ID("HeaderBar"),
            {.layout = //
             {.sizing = {.height = CLAY_SIZING_FIT(0),
                         .width = CLAY_SIZING_FIT(0)},
-             .padding = {.left = 12, .top = 12, .right = 12, .bottom = 4},
+             .padding = header_bar_padding,
              .childGap = 16,
              .childAlignment = {.y = CLAY_ALIGN_Y_CENTER}},
             .cornerRadius = CLAY_CORNER_RADIUS(8)}) {
         // Header buttons go here
-
-        for (int i = 0; i < data->button_count; i++) {
-          ui_button *button = &data->buttons[i];
+        for (int i = 0; i < data->header_button_count; i++) {
+          ui_header_button *button = &data->header_buttons[i];
           render_header_button(data, button);
         }
       }
@@ -252,7 +267,7 @@ Clay_RenderCommandArray ui_update_layout(ui_data *data) {
     CLAY(CLAY_ID("LowerContent"),
          {.layout = {.sizing = layoutExpand, .childGap = 16}}) {
       // side
-      if (data->buttons[MENU_BUTTON].on) {
+      if (data->header_buttons[MENU_BUTTON].on) {
         CLAY(CLAY_ID("Sidebar"),
              {.layout = {
                   .layoutDirection = CLAY_TOP_TO_BOTTOM,
@@ -277,11 +292,14 @@ Clay_RenderCommandArray ui_update_layout(ui_data *data) {
                                              .y = CLAY_ALIGN_Y_CENTER}},
                .cornerRadius = CLAY_CORNER_RADIUS(8),
            }) {
+
+        ui_device_button *button = &data->device_buttons[data->selected_device];
+
         CLAY_AUTO_ID({
             .layout = {.sizing = layoutExpand},
-            .image.imageData = &data->captured.texture,
-            .aspectRatio = (float)data->captured.texture.width /
-                           (float)data->captured.texture.height,
+            .image.imageData = &button->captured.texture,
+            .aspectRatio = (float)button->captured.texture.width /
+                           (float)button->captured.texture.height,
         });
       }
     }
@@ -290,34 +308,35 @@ Clay_RenderCommandArray ui_update_layout(ui_data *data) {
   Clay_RenderCommandArray renderCommands = Clay_EndLayout(0);
   for (int32_t i = 0; i < renderCommands.length; i++) {
     Clay_RenderCommandArray_Get(&renderCommands, i)->boundingBox.y +=
-        data->yOffset;
+        data->y_offset;
   }
   return renderCommands;
 }
-void render_header_button(ui_data *data, ui_button *button) {
+
+void render_header_button(ui_data *data, ui_header_button *button) {
   Clay_Color background_color = button_color;
   Clay_PointerData pointer_data = Clay_GetPointerState();
-  if (Clay_PointerOver(Clay_GetElementId(button->text))) {
+  if (Clay_PointerOver(Clay_GetElementId(button->label))) {
     if (pointer_data.state == CLAY_POINTER_DATA_PRESSED_THIS_FRAME) {
       button->pressed = true;
-      background_color = pressed_color;
+      background_color = button_pressed_color;
     } else if (button->pressed) {
       if (pointer_data.state == CLAY_POINTER_DATA_RELEASED_THIS_FRAME) {
         button->pressed = false;
         button->on = !button->on;
       } else {
-        background_color = pressed_color;
+        background_color = button_pressed_color;
       }
     } else {
-      background_color = hover_color;
+      background_color = button_hover_color;
     }
   }
 
-  Clay_String text = (button->on) ? button->on_text : button->text;
-  CLAY(CLAY_SID(button->text),
+  Clay_String text = (button->on) ? button->label_on : button->label;
+  CLAY(CLAY_SID(button->label),
        {
            .layout = {.sizing = {.width = CLAY_SIZING_FIXED(100)},
-                      .padding = header_padding,
+                      .padding = header_button_padding,
                       .childAlignment = {.x = CLAY_ALIGN_X_CENTER}},
            .backgroundColor = background_color,
            .cornerRadius = CLAY_CORNER_RADIUS(5),
@@ -325,36 +344,29 @@ void render_header_button(ui_data *data, ui_button *button) {
     CLAY_TEXT(text,
               CLAY_TEXT_CONFIG({.fontId = FONT_ID_BODY_16,
                                 .fontSize = header_button_font_size,
-                                .textColor = text_color,
+                                .textColor = button_text_color,
                                 .textAlignment = CLAY_TEXT_ALIGN_CENTER}));
   }
 }
 
 void render_camera_button(ui_data *data, int index) {
   Clay_LayoutConfig sidebarButtonLayout = {
+      .childAlignment = {.x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER},
       .sizing = {.width = CLAY_SIZING_GROW(0)},
       .padding = CLAY_PADDING_ALL(16)};
 
-  char *path = data->device_list.infos[index].path;
-  Clay_String str = {.chars = path,
-                     .isStaticallyAllocated = true,
-                     .length = sizeof(data->device_list.infos[index].path)};
+  Clay_Color back_ground_color = button_color;
+  if (index == data->selected_device) {
+    back_ground_color = button_hover_color;
+  }
 
-  if (index == data->selected_camera) {
-    CLAY(CLAY_SID(str), {.layout = sidebarButtonLayout,
-                         .backgroundColor = hover_color,
-                         .cornerRadius = CLAY_CORNER_RADIUS(8)}) {
-      CLAY_TEXT(str, CLAY_TEXT_CONFIG({.fontId = FONT_ID_BODY_16,
-                                       .fontSize = side_button_font_size,
-                                       .textColor = text_color}));
-    }
-  } else {
-    CLAY(CLAY_SID(str), {.layout = sidebarButtonLayout,
-                         .backgroundColor = button_color,
-                         .cornerRadius = CLAY_CORNER_RADIUS(8)}) {
-      CLAY_TEXT(str, CLAY_TEXT_CONFIG({.fontId = FONT_ID_BODY_16,
-                                       .fontSize = side_button_font_size,
-                                       .textColor = text_color}));
-    }
+  ui_device_button *button = &data->device_buttons[index];
+  CLAY(CLAY_SID(button->key), {.layout = sidebarButtonLayout,
+                               .backgroundColor = back_ground_color,
+                               .cornerRadius = CLAY_CORNER_RADIUS(8)}) {
+    CLAY_TEXT(button->label,
+              CLAY_TEXT_CONFIG({.fontId = FONT_ID_BODY_16,
+                                .fontSize = side_button_font_size,
+                                .textColor = button_text_color}));
   }
 }

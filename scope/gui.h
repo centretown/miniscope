@@ -1,6 +1,6 @@
 #pragma once
 #include "../vendor/clay.h"
-#include "clay_renderer_raylib.h"
+// #include "clay_renderer_raylib.h"
 
 #include "../device/process.h"
 #include "update.h"
@@ -13,31 +13,36 @@ typedef struct {
   intptr_t memory;
 } ClayVideoDemo_Arena;
 
-typedef enum {
-  COMMON_BUTTON,
-  TOGGLE_BUTTON,
-} button_type;
+typedef struct {
+  char name[64];
+  Clay_String key;
+  Clay_String label;
+  bool pressed;
+  bool selected;
+  bool visible;
+  Device device;
+  bool device_on;
+  gui_captured captured;
+} ui_device_button;
 
 typedef struct {
-  Clay_String text;
-  Clay_String on_text;
+  Clay_String label;
+  Clay_String label_on;
   bool pressed;
   bool on;
-} ui_button;
+} ui_header_button;
 
 typedef struct ui_data {
-  int32_t selected_camera;
-  float yOffset;
-  ClayVideoDemo_Arena frameArena;
-
+  float y_offset;
   bool show_captured;
-  info_list device_list;
-  gui_captured captured;
-  // Rectangle capture_source;
-  // Rectangle capture_destination;
 
-  size_t button_count;
-  ui_button *buttons;
+  size_t device_button_count;
+  ui_device_button *device_buttons;
+  int32_t selected_device;
+
+  info_list device_list;
+  size_t header_button_count;
+  ui_header_button *header_buttons;
 } ui_data;
 
 typedef enum {
@@ -49,10 +54,11 @@ typedef enum {
 } HEADER_BUTTONS;
 
 int capture_image(Device *device, gui_captured *captured);
-int run_gui(Device *device);
+int run_gui(char *device_path, char *virtual_path);
 void free_device_image(void);
 
 Clay_RenderCommandArray ui_update_layout(ui_data *data);
-void render_header_button(ui_data *data, ui_button *button);
+void render_header_button(ui_data *data, ui_header_button *button);
 void draw_captured(ui_data *data);
 void render_camera_button(ui_data *data, int index);
+int initialize_devices(ui_data *data, char *device_path);
