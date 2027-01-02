@@ -20,9 +20,11 @@ typedef struct {
   bool pressed;
   bool selected;
   bool visible;
+  bool once;
   Device device;
   bool device_on;
   gui_captured captured;
+  byte_image device_image;
 } ui_device_button;
 
 typedef struct {
@@ -53,12 +55,14 @@ typedef enum {
   HEADER_BUTTON_COUNT,
 } HEADER_BUTTONS;
 
-int capture_image(Device *device, gui_captured *captured);
+// int capture_image(Device *device, gui_captured *captured);
+int capture_image(Device *device, ui_device_button *button);
 int run_gui(char *device_path, char *virtual_path);
-void free_device_image(void);
-
+// void free_device_image(void);
+void free_device_image(ui_device_button *button);
 Clay_RenderCommandArray ui_update_layout(ui_data *data);
 void render_header_button(ui_data *data, ui_header_button *button);
 void draw_captured(ui_data *data);
 void render_camera_button(ui_data *data, int index);
+// void render_camera_button(ui_data *data, ui_device_button *button, int index);
 int initialize_devices(ui_data *data, char *device_path);

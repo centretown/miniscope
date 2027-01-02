@@ -34,6 +34,7 @@ int main(int argc, char **argv) {
     return 1;
   }
 
+  device_handle_interrupt();
   status = device_run_ffmpeg(&device, &rtsp_host);
   if (status) {
     print_log(DEV_LOG_ERROR,

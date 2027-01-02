@@ -25,6 +25,9 @@
 #include "../vendor/stb_image.h"
 #include "../vendor/stb_image_write.h"
 
+volatile sig_atomic_t sig_atomic = 0;
+void signal_handler(int signal) { sig_atomic = signal; }
+
 const char *wrong_device = "not a V4L capture device";
 static const uint32_t buffer_invalid = -1;
 
@@ -569,6 +572,11 @@ int device_turn_on(Device *device) {
   ret = ioctl(device->fd, VIDIOC_STREAMON, &device->fmt);
   if (ret == -1) {
     free_buffers(device);
+    char fourcc_buf[5];
+    from_fourcc(device->fmt.type, fourcc_buf);
+    print_log(DEV_LOG_ERROR, "device_turn_on:VIDIOC_STREAMON %s:%s",
+              device->path, fourcc_buf);
+    report_error();
     return ret;
   }
   return ret;
@@ -876,4 +884,10 @@ int device_capture_image(Device *device, byte_image *device_image) {
 
 int device_image_invalid(byte_image *device_image) {
   return (device_image->bytes == NULL || device_image->channels != 3);
+  // return (device_image->bytes == NULL);
+}
+
+void device_handle_interrupt() {
+  signal(SIGINT, signal_handler);
+  print_log(DEV_LOG_INFO, "Waiting for signal: %s", strsignal(SIGINT));
 }

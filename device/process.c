@@ -31,9 +31,6 @@
 
 static char *control_device = "/sys/module/v4l2loopback";
 
-volatile sig_atomic_t sig_atomic = 0;
-void signal_handler(int signal) { sig_atomic = signal; }
-
 typedef enum {
   SCAN_FLAGS,
   SCAN_INPUT,
@@ -51,18 +48,16 @@ int setup_device(Device *device, char *path, char *loop) {
   print_log(DEV_LOG_INFO, "Turning on device %s", device->path);
   status = device_turn_on(device);
   if (status) {
+    print_log(DEV_LOG_ERROR, "Turning on device %s", device->path);
+    report_error();
     device_close(device);
     return -1;
   }
 
-  device_handle_interrupt();
   return 0;
 }
 
-void device_handle_interrupt() {
-  signal(SIGINT, signal_handler);
-  print_log(DEV_LOG_INFO, "Waiting for signal: %s", strsignal(SIGINT));
-}
+
 
 int teardown_device(Device *device) {
   print_log(DEV_LOG_INFO, "Turning off device");

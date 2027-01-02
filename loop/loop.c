@@ -27,6 +27,7 @@ int main(int argc, char **argv) {
   //   return 1;
   // }
 
+  device_handle_interrupt();
   status = device_run_loopback_write(&device, 0);
   if (status == -1) {
     print_log(DEV_LOG_ERROR, "Failed to run loopback writer loop=%s",

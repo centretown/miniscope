@@ -56,10 +56,10 @@ typedef struct {
   size_t buffer_count;
   size_t capture_count;
   uint32_t buffer_index;
-  size_t control_count;
-  DeviceControls *controls;
-  size_t config_count;
-  DeviceConfig *configs;
+  // size_t control_count;
+  // DeviceControls *controls;
+  // size_t config_count;
+  // DeviceConfig *configs;
 } Device;
 
 typedef struct {
@@ -133,3 +133,5 @@ void log_device_config(DeviceConfig *config);
 
 uint32_t to_fourcc(char fourcc_buf[5]);
 void from_fourcc(uint32_t fourcc, char fourcc_buf[5]);
+
+void device_handle_interrupt(void);

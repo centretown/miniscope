@@ -5,7 +5,6 @@
 #include <stdarg.h>
 #include <stdint.h>
 #include <string.h>
-#include <time.h>
 
 dev_log_level loglevel = DEV_LOG_INFO;
 void set_log_level(dev_log_level level) { loglevel = level; }
@@ -55,7 +54,7 @@ int print_color_log(int level, const char *format, ...) {
     code = color_codes[level_colors[level]];
   }
 
-  fprintf(stderr, "%s%.10ld: ", code.fore, (int64_t)(clock() - clock_start));
+  fprintf(stderr, "%s%.11lu: ", code.fore, (int64_t)(clock() - clock_start));
 
   va_list argument_list;
   va_start(argument_list, format);
